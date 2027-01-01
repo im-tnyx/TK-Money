@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
 import { createNativeResponseLossSession, NRL_DATABASE, NRL_DIRECTORY, NRL_MODE, NRL_RECOVERY, type NrlDependencies, type NrlIdentity, type NrlWitness } from '../native/account-native-response-loss-fixture';
@@ -14,6 +14,8 @@ const second: NrlIdentity = { ...first, pid: 202, nonce: '00000000-0000-4000-800
 function fixture(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'nrl-fixture-'));
   const dir = join(root, NRL_DIRECTORY), file = join(dir, NRL_DATABASE);
+  // Native path metadata is Android-shaped; SQLite remains in the disposable host directory.
+  const nativeDir = "/synthetic/" + basename(root) + "/" + NRL_DIRECTORY;
   const handles = new Set<DatabaseSync>();
   let current = first, phase = 'idle', mark: NrlWitness | null = null, observed = false;
   let opens = 0, closes = 0, commits = 0;
@@ -24,23 +26,23 @@ function fixture(t: TestContext) {
   const deps: NrlDependencies = {
     provenance,
     nativeStatus: () => JSON.stringify({ identity: current, phase, witness: phase === 'idle' ? null : mark }),
-    reserveFresh: async () => { assert.equal(phase,'idle'); mkdirSync(dir); phase = 'reserved'; return dir; },
+    reserveFresh: async () => { assert.equal(phase,'idle'); mkdirSync(dir); phase = 'reserved'; return nativeDir; },
     armNative: async () => { assert.equal(phase,'writer'); phase = 'armed'; },
     confirmObserved: async () => { assert.equal(phase,'held'); if (failConfirm) throw Error('mock failure'); observed = true; phase = 'observed'; },
     invalidateObservation: async () => { phase = 'blocked'; observed = false; },
     locateExisting: async () => {
       assert.equal(phase,'idle'); assert.ok(mark && observed && existsSync(file)); phase = 'located';
-      return JSON.stringify({ directory: dir, witness: mark });
+      return JSON.stringify({ directory: nativeDir, witness: mark });
     },
     open: async (name, options, directory) => {
       assert.deepEqual(options, { useNewConnection: true, enableChangeListener: false });
-      assert.equal(name,NRL_DATABASE); assert.equal(directory,dir);
+      assert.equal(name,NRL_DATABASE); assert.equal(directory,nativeDir);
       assert.ok(phase === 'reserved' || phase === 'located');
       if (phase === 'located') assert.ok(existsSync(file));
       phase = phase === 'reserved' ? 'writer' : 'inspecting';
       const db = new DatabaseSync(file); handles.add(db); opens++;
       return {
-        databasePath: file,
+        databasePath: nativeDir + '/' + NRL_DATABASE,
         execAsync(sql) {
           if (sql === 'COMMIT;' && phase === 'armed') {
             commits++; db.exec(sql);

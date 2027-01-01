@@ -210,7 +210,8 @@ test('the keypad panel uses the existing theme surface material, never an opaque
   assert.match(keypad, /backgroundColor: key === 'OK' \? action.backgroundColor : operators.has\(key\) \? appearance.operator : appearance.key/);
   assert.doesNotMatch(palette.slice(palette.indexOf('export const amountKeypadPalette')), /\bdock:|\bborder:/);
   assert.match(background, /const \{ colors, isDark, resolvedSurfaceStyle, glassEffect \} = useAppTheme\(\)/);
-  assert.match(background, /<View pointerEvents="none" style=\{\[StyleSheet.absoluteFill, styles.clip, card && styles.card\]\}>/);
+  assert.match(background, /cardCorners = 'all'/);
+  assert.match(background, /<View pointerEvents="none" style=\{\[StyleSheet.absoluteFill, styles.clip, card && \(cardCorners === 'top' \? styles.topCard : styles.card\)\]\}>/);
   assert.match(background, /const material = resolveSurfaceMaterial\(variant, resolvedSurfaceStyle, glassEffect, Platform.OS, contentTarget\?\.current != null\)/);
   assert.match(background, /const contentTarget = variant === 'bar' && borderEdge \? target : null/);
   assert.match(material, /platform === 'ios' \|\| \(platform === 'android' && hasContentTarget && profile === 'bar'\)/);

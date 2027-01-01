@@ -194,7 +194,7 @@ test('V11 live fresh V0 keeps atomic Default Cash once; restart preserves the ex
   const current = composition(path);
   assert.equal(await current.initialize(), true);
   const snapshot = current.getSnapshot(); assert.equal(snapshot.status, 'runtime');
-  assert.equal(schema(path).version, 11);
+  assert.equal(schema(path).version, 12);
   const before = rows(path);
   assert.equal(before[0].length, 1); assert.equal(before[1].length, 0); assert.equal(before[3].length, 1);
   assert.equal(before[0][0].type, 'cash'); assert.equal(before[0][0].name, 'Cash');
@@ -208,7 +208,7 @@ test('V11 live existing empty V10 never backfills Cash and native construction f
   const current = composition(path, () => { throw new Error('Unsupported native module'); });
   try {
     assert.equal(await current.initialize(), true);
-    assert.equal(current.getSnapshot().status, 'runtime'); assert.equal(schema(path).version, 11);
+    assert.equal(current.getSnapshot().status, 'runtime'); assert.equal(schema(path).version, 12);
     assert.deepEqual(rows(path)[0], []);
   } finally { await current.close(); }
 }));
@@ -266,16 +266,15 @@ for (const extra of ['CREATE INDEX unexpected_reminder_index ON payment_reminder
   assert.deepEqual(rows(path), before);
 }));
 
-test('corrupt reminder preference fails independently while the exact V11 Account runtime remains ready', async () => fixture(async path => {
+test('corrupt V11 reminder preference blocks V12 admission without changing financial records', async () => fixture(async path => {
   const prior = owner(path); await save(prior, card()); await prior.close();
   const migrated = v11(path); await migrated.initialize(); await migrated.close();
   raw(path, db => db.prepare('INSERT INTO payment_reminder_preferences VALUES (?,?,?)').run('card', 1, '{invalid'));
   const before = rows(path), current = composition(path);
   try {
-    assert.equal(await current.initialize(), true);
-    const state = current.getSnapshot(); assert.equal(state.status, 'runtime');
-    assert.equal((await current.getReminders()!.load('card')).status, 'unavailable');
-    if (state.status === 'runtime') assert.equal(await state.runtime.refresh(), true);
+    assert.equal(await current.initialize(), false);
+    assert.equal(current.getSnapshot().status, 'inspection-required');
+    assert.equal(schema(path).version, 11);
     assert.deepEqual(rows(path), before);
   } finally { await current.close(); }
 }));
@@ -307,6 +306,22 @@ test('V11 pending financial work survives reopen and blocks preferences until ex
     await reopened.cancel(wallet('pending-wallet'));
     assert.equal((await reopened.reminders.read('card')).revision, 0);
   } finally { await reopened.close(); }
+}));
+
+test('development owner keeps V11 recovery available before V12 migration', async () => fixture(async path => {
+  const prior = owner(path); await save(prior, card()); await prior.close();
+  const v11Owner = v11(path);
+  try { await v11Owner.initialize(); await v11Owner.stage(wallet('pending-v12')); }
+  finally { await v11Owner.close(); }
+  const before = rows(path), current = composition(path);
+  try {
+    assert.equal(await current.initialize(), true);
+    assert.equal(schema(path).version, 11);
+    assert.deepEqual(rows(path), before);
+    const state = current.getSnapshot();
+    assert.equal(state.status, 'runtime');
+    if (state.status === 'runtime') assert.equal(state.value.status, 'recovering');
+  } finally { await current.close(); }
 }));
 
 

@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Platform, Vibration } from 'react-native';
 
 import { hapticFeedbackPreference } from '../data/preferences/haptic-feedback-preference';
-import { playHapticTap } from './haptic-feedback-adapter';
+import { playHapticTap, playHapticSoft } from './haptic-feedback-adapter';
 import { createHapticFeedbackController } from './haptic-feedback-controller';
 
 type HapticFeedbackContextValue = {
@@ -12,7 +12,9 @@ type HapticFeedbackContextValue = {
   isSaving: boolean;
   hasReadError: boolean;
   tap: () => void;
+  soft: () => void;
   retryRead: () => Promise<void>;
+  reloadAfterMaintenance: () => Promise<void>;
   setEnabled: (enabled: boolean) => Promise<void>;
 };
 
@@ -23,6 +25,7 @@ export function HapticFeedbackProvider({ children }: PropsWithChildren) {
     read: hapticFeedbackPreference.read,
     write: hapticFeedbackPreference.write,
     playTap: () => playHapticTap(Platform.OS, Vibration.vibrate, Haptics.selectionAsync),
+    playSoft: () => playHapticSoft(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft)),
   }), []);
   const { enabled, isReady, isSaving, hasReadError } = useSyncExternalStore(
     controller.subscribe, controller.getSnapshot, controller.getSnapshot,
@@ -34,7 +37,12 @@ export function HapticFeedbackProvider({ children }: PropsWithChildren) {
 
   const value = useMemo(() => ({
     enabled, isReady, isSaving, hasReadError,
-    tap: controller.tap, retryRead: controller.hydrate, setEnabled: controller.setEnabled,
+    reloadAfterMaintenance: async () => {
+      await controller.hydrate();
+      const current = controller.getSnapshot();
+      if (!current.isReady || current.hasReadError || current.isSaving) throw new Error('Haptics synchronization incomplete');
+    },
+    tap: controller.tap, soft: controller.soft, retryRead: controller.hydrate, setEnabled: controller.setEnabled,
   }), [enabled, isReady, isSaving, hasReadError, controller]);
   return <HapticFeedbackContext.Provider value={value}>{children}</HapticFeedbackContext.Provider>;
 }

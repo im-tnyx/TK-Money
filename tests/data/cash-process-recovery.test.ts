@@ -112,9 +112,9 @@ async function runWorker(path: string, cut: Cut) {
 }
 
 if (process.argv[2] === workerFlag) {
-  void runWorker(process.argv[3], process.argv[4] as Cut).catch(() => { process.exitCode = 1; });
+  void runWorker(process.argv[3], process.argv[4] as Cut).catch(error => { console.error(error); process.exitCode = 75; });
 } else {
-  for (const [cut, phase, accountCount] of cases) test('process death: ' + cut, { skip: process.platform === 'win32', timeout: 30000 }, async () => {
+  for (const [cut, phase, accountCount] of cases) test('process death: ' + cut, { timeout: 30000 }, async () => {
     const dir = mkdtempSync(join(tmpdir(), prefix)); const path = join(dir, filename);
     const input = inputFor(cut);
     const db = createSqliteDatabase(async () => driver(path), CASH_JOURNAL_MIGRATIONS);
@@ -122,7 +122,11 @@ if (process.argv[2] === workerFlag) {
     try {
       // Preserve the invoking tsx loader in the repository test:data lane.
       const child = spawnSync(process.execPath, [...process.execArgv, process.argv[1], workerFlag, path, cut], { encoding: 'utf8', timeout: 20000 });
-      assert.ifError(child.error); assert.equal(child.signal, 'SIGKILL', child.stderr); assert.equal(child.stdout.trim(), 'checkpoint:' + cut);
+      assert.ifError(child.error); assert.equal(child.stdout.trim(), 'checkpoint:' + cut, child.stderr);
+      assert.equal(child.stderr.replace(/^.*ExperimentalWarning.*(?:\r?\n|$)/gm, '').replace(/^.*Use .*trace-warnings.*(?:\r?\n|$)/gm, '').trim(), '');
+      // Preserve actual process death on Windows; a child error uses distinct status 75.
+      assert.deepEqual({status: child.status, signal: child.signal}, process.platform === 'win32' ?
+        {status: 1, signal: null} : {status: null, signal: 'SIGKILL'});
       assert.equal(await root.initialize(), true);
       const ledgerCount = input.opening ? accountCount : 0;
       const pending = phase === 'empty' ? 0 : 1;

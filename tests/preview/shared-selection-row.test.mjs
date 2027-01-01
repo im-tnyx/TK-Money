@@ -32,7 +32,7 @@ test('shared rows preserve navigation, dropdown, switch and whole-card swipe com
     assert.match(source, /import \{ SelectionRow \} from '\.\.\/\.\.\/shared\/ui\/selection-row'/);
     assert.doesNotMatch(source, /<CurrencyRow|styles\.chevron\b/);
   }
-  assert.equal((more.match(/<SelectionRow\b/g) ?? []).length, 5);
+  assert.equal((more.match(/<SelectionRow\b/g) ?? []).length, 6);
   assert.match(settings, /expanded=\{activeGroup === group\} dropdown separator=\{index > 0\}/);
   assert.match(settings, /<SelectionRow label="Haptic feedback" accessibilityRole="switch"[\s\S]*?checked=\{hapticsOn\}[\s\S]*?showChevron=\{false\} onPress=\{toggleHaptics\}/);
   assert.match(groups, /<SelectionRow key=\{id\} label=\{label\} separator=\{index > 0\} leading=\{<AccountGroupIcon group=\{id\} \/>\}/);

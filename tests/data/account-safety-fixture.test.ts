@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
 import { ACCOUNT_SAFETY_NAME, ACCOUNT_SAFETY_DIRECTORY, inspectAccountSafetyAfterRestart, runAccountSafetyFixture, reserveAccountScratch, locateAccountScratch, type AccountScratchAccess } from '../native/account-safety-fixture';
@@ -11,23 +11,26 @@ function fixture(t: TestContext, mode: 'normal' | 'bad-path' | 'alias-diverges' 
   const root = mkdtempSync(join(tmpdir(), 'account-safety-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const directory = join(root, 'tk-money-account-safety-fixture-v1');
+  // Keep the native Android path contract independent of Windows/POSIX host storage.
+  const nativeDirectory = '/synthetic/' + basename(root) + '/' + ACCOUNT_SAFETY_DIRECTORY;
   let opened = 0;
   let closed = 0;
   const deps = {
     reserveFresh: async () => {
       if (mode === 'bad-path') return '/real/accounts';
       mkdirSync(directory);
-      return directory;
+      return nativeDirectory;
     },
     open: async (name: typeof ACCOUNT_SAFETY_NAME, options: { useNewConnection: true; enableChangeListener: false }, path: string) => {
       assert.equal(name, ACCOUNT_SAFETY_NAME);
       assert.deepEqual(options, { useNewConnection: true, enableChangeListener: false });
+      assert.ok(path === nativeDirectory || path === nativeDirectory + '/.');
       const isAlias = path.endsWith('/.');
-      const file = mode === 'alias-diverges' && isAlias ? join(directory, 'other.db') : join(path, name);
+      const file = mode === 'alias-diverges' && isAlias ? join(directory, 'other.db') : join(directory, name);
       const raw = new DatabaseSync(file);
       opened++;
       return {
-        databasePath: mode === 'alias-diverges' && isAlias ? file : join(directory, name),
+        databasePath: mode === 'alias-diverges' && isAlias ? nativeDirectory + '/other.db' : nativeDirectory + '/' + name,
         execAsync: async (sql: string) => { raw.exec(sql); },
         getFirstAsync: async <T>(sql: string): Promise<T | null> => (raw.prepare(sql).get() ?? null) as T | null,
         closeAsync: async () => {
@@ -39,7 +42,7 @@ function fixture(t: TestContext, mode: 'normal' | 'bad-path' | 'alias-diverges' 
       };
     },
   };
-  return { deps, directory, counts: () => ({ opened, closed }) };
+  return { deps, directory, nativeDirectory, counts: () => ({ opened, closed }) };
 }
 
 test('disposable file exercises same-file alias, busy lock, rollback, abandoned transaction, ambiguous reply and reopen', async t => {
@@ -48,7 +51,7 @@ test('disposable file exercises same-file alias, busy lock, rollback, abandoned 
   assert.deepEqual(await inspectAccountSafetyAfterRestart({
     locateExisting: async () => {
       assert.equal(existsSync(join(f.directory, ACCOUNT_SAFETY_NAME)), true);
-      return f.directory;
+      return f.nativeDirectory;
     },
     open: f.deps.open,
   }), { status: 'pass' });
@@ -79,7 +82,7 @@ test('restart inspection never retries an ambiguous close', async t => {
   const f = fixture(t, 'close-fails', 5);
   assert.deepEqual(await runAccountSafetyFixture(f.deps), { status: 'pass' });
   assert.deepEqual(await inspectAccountSafetyAfterRestart({
-    locateExisting: async () => f.directory,
+    locateExisting: async () => f.nativeDirectory,
     open: f.deps.open,
   }), { status: 'blocked', stage: 'close' });
   assert.deepEqual(f.counts(), { opened: 5, closed: 5 });

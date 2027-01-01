@@ -1,3 +1,4 @@
+import { preferenceAdmission } from './preference-admission';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createCurrencyReadinessLane } from '../../shared/currency/currency-readiness';
 import type { CurrencyStore } from '../../shared/currency/currency-controller';
@@ -11,7 +12,7 @@ const LANE_KEY = Symbol.for('tk-money.currency-preferences-v1.readiness-lane');
 const lanes = globalThis as Record<symbol, ReturnType<typeof createCurrencyReadinessLane> | undefined>;
 const lane = lanes[LANE_KEY] ??= createCurrencyReadinessLane({
   read: () => AsyncStorage.getItem(CURRENCY_PREFERENCE_KEY),
-  write: raw => AsyncStorage.setItem(CURRENCY_PREFERENCE_KEY, raw),
+  write: raw => preferenceAdmission.write(() => AsyncStorage.setItem(CURRENCY_PREFERENCE_KEY, raw)),
 });
 export const currencyPreferenceStore: CurrencyStore = lane.store;
 

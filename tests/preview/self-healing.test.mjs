@@ -1,3 +1,7 @@
+
+import { beginPendingRefresh, readPendingRefresh, recoverInterruptedRefresh } from '../../.github/scripts/codespaces/active-preview-session.mjs';
+import { requireIdleGit } from '../../.github/scripts/codespaces/active-preview-session.mjs';
+import { ACTIVE_REFRESH_PENDING_FILE, requireNoInterruptedRefresh } from '../../scripts/codespaces/start-codespace-expo.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -924,3 +928,90 @@ test('abrupt controller loss after persistent launch receipt blocks restart unti
       rmSync(dir,{recursive:true,force:true});
     }
   });
+
+// Real fixed-port Metro fixtures share this file's sequential lifecycle.
+// Other Preview files still execute in parallel. Keep all recovery assertions.
+{
+const boot = '22222222-2222-2222-2222-222222222222:10';
+const metro = { pid: 1234, startTicks: '42', bootId: boot.split(':')[0], port: 8081, custodyId: '66666666-6666-4666-8666-666666666666' };
+const session = { generation: '11111111-1111-4111-8111-111111111111', boot, name: 'fixture-preview', id: '42', pr: 22, branch: 'feat/source', platform: 'all', head: 'a'.repeat(40), base: 'b'.repeat(40), mergeBase: 'b'.repeat(40), workerPid: 1235, workerTicks: '43', metro };
+test('hard interruption under real flock leaves a durable recovery checkpoint; only exact clean new-boot state may recover', { skip: process.platform !== 'linux', timeout: 20000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tk-active-interrupted-'));
+  const root = join(dir, 'repo'), state = join(dir, 'state');
+  mkdirSync(root); mkdirSync(state, { mode: 0o700 });
+  const path = join(state, ACTIVE_REFRESH_PENDING_FILE);
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  let child;
+  try {
+    git('init', '-q');
+    git('remote', 'add', 'origin', 'https://github.com/im-tnyx/TK-Money');
+    writeFileSync(join(root, 'source.txt'), 'before\n');
+    git('add', '.'); git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'before');
+    const before = git('rev-parse', 'HEAD');
+    writeFileSync(join(root, 'source.txt'), 'after\n');
+    git('add', '.'); git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'after');
+    const target = git('rev-parse', 'HEAD');
+    git('switch', '--detach', before);
+    const actual = { ...session, head: before };
+    const workerUrl = new URL('../../.github/scripts/codespaces/active-preview-session.mjs', import.meta.url).href;
+    const starterUrl = new URL('../../scripts/codespaces/start-codespace-expo.mjs', import.meta.url).href;
+    // Synthetic hard service interruption: kill a real process while it holds
+    // the lifecycle lock, after a real checkout but before session/marker commit.
+    const script = [
+      'import { beginPendingRefresh } from ' + JSON.stringify(workerUrl) + ';',
+      'import { withStartupLock } from ' + JSON.stringify(starterUrl) + ';',
+      'import { execFileSync } from "node:child_process";',
+      'await withStartupLock(' + JSON.stringify(state) + ', async () => {',
+      'beginPendingRefresh(' + JSON.stringify(path) + ',' + JSON.stringify(actual) + ',' + JSON.stringify({ head: target }) + ');',
+      'execFileSync("git", ["switch", "--detach", ' + JSON.stringify(target) + '], { cwd: ' + JSON.stringify(root) + ', stdio: "ignore" });',
+      'process.send("mutated"); await new Promise(() => setInterval(() => {}, 1000)); });',
+    ].join('\n');
+    child = spawn(process.execPath, ['--input-type=module', '-e', script],
+      { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+    const exited = once(child, 'exit', { signal: AbortSignal.timeout(10000) });
+    exited.catch(() => {});
+    const [message] = await once(child, 'message', { signal: AbortSignal.timeout(8000) });
+    assert.equal(message, 'mutated');
+    assert.equal(child.kill('SIGKILL'), true);
+    assert.deepEqual(await exited, [null, 'SIGKILL']);
+    assert.equal(readPendingRefresh(path).target, target);
+    assert.equal(git('rev-parse', 'HEAD'), target);
+    assert.throws(() => requireNoInterruptedRefresh(state), /ACTIVE_INTERRUPTED_REFRESH/);
+    const newBoot = '33333333-3333-3333-3333-333333333333:11';
+    // The legacy PID marker may need its existing five-second stale grace.
+    await withStartupLock(state, () => {
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, boot), /ACTIVE_RECOVERY_REQUIRES_NEW_BOOT/);
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, boot.split(':')[0] + ':11'), /ACTIVE_RECOVERY_REQUIRES_NEW_BOOT/);
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, 'invalid:11'), /ACTIVE_BOOT_DENIED/);
+      assert.equal(existsSync(path), true);
+      assert.throws(() => recoverInterruptedRefresh(path, 'other-preview', session.id, root, newBoot), /ACTIVE_RECOVERY_IDENTITY_DENIED/);
+      writeFileSync(join(root, 'source.txt'), 'unsaved owner work\n');
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), /ACTIVE_RECOVERY_OWNER_REQUIRED/);
+      assert.equal(readFileSync(join(root, 'source.txt'), 'utf8'), 'unsaved owner work\n');
+      assert.equal(existsSync(path), true);
+      git('restore', '--', 'source.txt'); // explicit repair of synthetic fixture only
+      const lock = git('rev-parse', '--path-format=absolute', '--git-path', 'index.lock');
+      writeFileSync(lock, 'fixture lock');
+      assert.throws(() => requireIdleGit(root), /ACTIVE_GIT_NOT_IDLE/);
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), /ACTIVE_RECOVERY_OWNER_REQUIRED/);
+      assert.equal(readFileSync(lock, 'utf8'), 'fixture lock');
+      rmSync(lock); // fixture owner, never production recovery
+      assert.doesNotThrow(() => requireIdleGit(root));
+      const journalPath = join(state, 'metro-custody.jsonl');
+      const reservation = { version: 1, id: metro.custodyId, bootId: newBoot.split(':')[0], initTicks: '10', port: 8084 };
+      writeFileSync(journalPath, JSON.stringify(reservation) + '\n', { mode: 0o600 });
+      assert.throws(() => recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), /ACTIVE_RECOVERY_CUSTODY_DENIED/);
+      assert.equal(existsSync(path), true);
+      writeFileSync(journalPath, JSON.stringify({ ...reservation, bootId: boot.split(':')[0] }) + '\n');
+      assert.equal(recoverInterruptedRefresh(path, session.name, session.id, root, newBoot), true);
+      assert.equal(existsSync(journalPath), true, 'source recovery must not remove Metro evidence');
+      assert.doesNotThrow(() => requireNoInterruptedRefresh(state));
+      assert.equal(git('rev-parse', 'HEAD'), target);
+      assert.equal(git('status', '--porcelain=v1'), '');
+    }, 12);
+  } finally {
+    if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+}

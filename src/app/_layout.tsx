@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router';
 import { Platform } from 'react-native';
 import * as SystemUI from 'expo-system-ui';
@@ -16,6 +16,12 @@ import { SceneOpeningContext } from '../shared/ui/use-scene-presentation-ready';
 import { accountEntryAnimation, recordSceneOpeningEnd } from '../shared/ui/scene-presentation-policy';
 
 void NativeSplashScreen.preventAutoHideAsync();
+
+// Only the private entry supplies this development host before Expo Router loads the layout.
+const PrivateCredentialHost: ComponentType | null = __DEV__ && Platform.OS === 'android' &&
+  process.env.EXPO_PUBLIC_TANIK_DBR07C_PRIVATE === '1' &&
+  typeof (globalThis as typeof globalThis & { __TK_DBR07C_PRIVATE_HOST__?: unknown }).__TK_DBR07C_PRIVATE_HOST__ === 'function'
+  ? (globalThis as typeof globalThis & { __TK_DBR07C_PRIVATE_HOST__?: ComponentType }).__TK_DBR07C_PRIVATE_HOST__! : null;
 
 function AppStack() {
   const { colors, isReady, isDark, fontLoadStatus } = useAppTheme();
@@ -79,5 +85,6 @@ function AppStack() {
 }
 
 export default function RootLayout() {
-  return <ThemeProvider><HapticFeedbackProvider><CurrencyProvider><AccountsProvider><AppStack /></AccountsProvider></CurrencyProvider></HapticFeedbackProvider></ThemeProvider>;
+  return <ThemeProvider><HapticFeedbackProvider><CurrencyProvider><AccountsProvider><AppStack /></AccountsProvider></CurrencyProvider></HapticFeedbackProvider>
+    {PrivateCredentialHost ? <PrivateCredentialHost /> : null}</ThemeProvider>;
 }

@@ -19,6 +19,7 @@ export const palette = {
   steelCardTint: 'rgba(22, 41, 56, 0.12)',
   steelOutline: '#53687A',
   redStrong: '#C62828',
+  redPressed: '#A51F1F',
   redBright: '#FF5C5C',
 } as const;
 
@@ -47,6 +48,8 @@ export const accentPalette = {
 
 /** Exact existing translucent colors, kept separate from their semantic usage. */
 export const surfacePalette = {
+  redLightTint: 'rgba(198, 40, 40, 0.08)',
+  redDarkTint: 'rgba(255, 92, 92, 0.12)',
   frostAlpha54: 'rgba(240, 247, 250, 0.54)',
   frostAlpha88: 'rgba(240, 247, 250, 0.88)',
   grayAlpha16: 'rgba(70, 85, 95, 0.16)',

@@ -1,3 +1,5 @@
+import { validateAcceptance, acceptanceContext } from './qa-acceptance-scope.mjs';
+import { isDeepStrictEqual } from 'node:util';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { constants, copyFileSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
@@ -59,6 +61,8 @@ function stageRole(c,role){
 
 
 export function publicBuildInfo(report,compile,context,measured,role='ephemeral'){
+  validateAcceptance(report?.acceptance,acceptanceContext(),context?.sourceSha);
+  if(!isDeepStrictEqual(report.acceptance,compile?.acceptance))throw Error('Staged acceptance scope mismatch.');
   const c=validateContext(context),s=report?.source,r=report?.run,a=report?.apk,t=report?.toolchain,m=report?.manifest,p=report?.prepared;
   if(report?.schemaVersion!==2||report.repository!==c.repository||report.platform!==c.platform||report.buildMode!==c.mode||s?.kind!==c.source||s.prNumber!==(c.prNumber||null)||s.sha!==c.sourceSha||s.baseSha!==c.baseSha||s.orchestrationSha!==c.orchestrationSha||
     s.manifestSha256!==c.manifestDigest||s.lockSha256!==c.lockDigest||r?.id!==c.runId||r.number!==c.runNumber||r.attempt!==c.attempt||
@@ -82,7 +86,7 @@ export function publicBuildInfo(report,compile,context,measured,role='ephemeral'
     new Set(libs.map(l=>l.name)).size!==libs.length||!REQUIRED_NATIVE_LIBRARIES.every(name=>libs.some(l=>l.name===name)))throw Error('Missing final native library evidence.');
   // Reconstruct a bounded public schema. Do not copy raw logs, environment,
   // arbitrary verifier fields, input paths or signing material.
-  return {schemaVersion:2,artifact:stageRole(c,role),repository:c.repository,platform:c.platform,buildMode:c.mode,
+  return {acceptance:report.acceptance,schemaVersion:2,artifact:stageRole(c,role),repository:c.repository,platform:c.platform,buildMode:c.mode,
     source:{kind:c.source,prNumber:c.prNumber||null,sha:c.sourceSha,baseSha:c.baseSha,orchestrationSha:c.orchestrationSha,manifestSha256:c.manifestDigest,lockSha256:c.lockDigest},
     run:{id:c.runId,number:c.runNumber,attempt:c.attempt},toolchain:{...FIXED,javaVersion},
     apk:{name:APK,package:PKG,label:QA_IDENTITY.name,variant:'debug',abi:QA_ABI,versionName:a.versionName,versionCode:a.versionCode,sha256:a.sha256,bytes:a.bytes,certificateSha256:a.certificateSha256,signingMode:'ephemeral-debug',bundleSha256:a.bundleSha256,bundleBytes:a.bundleBytes},

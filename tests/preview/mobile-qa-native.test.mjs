@@ -1,3 +1,4 @@
+import { blockResetOnlyQaDeferredSurfaces } from '../../scripts/native/prepare-mobile-qa-native.mjs';
 import expoProject from '../../config/expo-project.cjs';
 const { resolveExpoProject } = expoProject;
 import assert from 'node:assert/strict';
@@ -222,4 +223,21 @@ test('QA manifest removes only the Metro permission, preserves others and reject
   }
   delete xml.manifest['uses-permission'][1].$['tools:node'];
   assert.throws(()=>verifyQaLocalNetworkManifest(xml));
+});
+
+
+// Proposed tests; not executed against authoritative source.
+test('Reset-only QA removal requires explicit scope and retains baseline permissions', () => {
+  const xml = manifestFixture();
+  const app = xml.manifest.application[0];
+  app.$['android:fullBackupContent'] = '@xml/tanik_qa_backup_rules';
+  app.$['android:dataExtractionRules'] = '@xml/tanik_qa_data_extraction_rules';
+  blockQaLocalNetwork(xml);
+  const baseline = structuredClone(xml);
+  assert.throws(() => blockResetOnlyQaDeferredSurfaces(xml, 'all'));
+  assert.deepEqual(xml, baseline);
+  blockResetOnlyQaDeferredSurfaces(xml, 'pr47-reset-only');
+  assert.equal(xml.manifest['uses-permission'].filter(x => x.$['tools:node'] === 'remove').length, 20);
+  assert.ok(app.service.some(x => x.$['android:name'].endsWith('RevocationBoundService') && x.$['tools:node'] === 'remove'));
+  assert.equal(verifyNativeManifest(xml, true), app);
 });

@@ -172,6 +172,7 @@ export function getIntegratedAccountStatus(snapshot: IntegratedV10Snapshot | nul
         ' is verified. Continue the upgrade explicitly.', null, { action: 'continue-upgrade', label: 'Continue storage upgrade' });
       case 'inspection-required': return status('Storage outcome requires inspection. Do not repeat a Save or reset storage.', null,
         { action: 'inspect-storage', label: 'Inspect storage' });
+      case 'maintenance-recovery': return status('A committed maintenance operation needs verified recovery before account writes. Do not repeat Reset.');
       case 'blocked': return status('Storage could not be verified. Do not reset storage or repeat a change.');
       case 'terminal': return status('Storage connection is unavailable. Restart the test app for exact inspection; do not reset storage.');
       case 'closed': return status('Account storage is closed.');

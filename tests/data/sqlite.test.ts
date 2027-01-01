@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { createSqliteDatabase, SqliteFoundationError, type SqliteDriver, type SqliteValue, type WriteSession } from '../../src/data/sqlite/database';
 import { INITIAL_MIGRATIONS } from '../../src/data/sqlite/schema';
+import { paymentReminderSessionVersion, withPaymentReminderSession } from '../../src/data/sqlite/payment-reminder-session';
 
 function adapter(db: DatabaseSync): SqliteDriver {
   return {
@@ -129,4 +130,37 @@ test('rollback failure poisons connection and prevents automatic retry', async (
   await assert.rejects(db.write(async s => { await account(s); throw Error('fixture'); }), code('rollback'));
   await assert.rejects(db.initialize(), code('unusable'));
   assert.equal(opened, 1);
+});
+
+test('failed close preserves the uncertain rollback outcome and prevents reopening', async () => {
+  let opens = 0, closes = 0;
+  const db = createSqliteDatabase(async () => {
+    opens++;
+    const driver = await open();
+    return {
+      ...driver,
+      async exec(sql) { if (sql === 'ROLLBACK') throw Error('synthetic rollback failure'); await driver.exec(sql); },
+      async close() { closes++; await driver.close(); throw Error('synthetic close failure'); },
+    };
+  });
+  await assert.rejects(db.write(async s => { await account(s); throw Error('synthetic write interruption'); }), code('rollback'));
+  await assert.rejects(db.initialize(), code('unusable'));
+  assert.equal(opens, 1);
+  assert.equal(closes, 1);
+});
+
+test('nested reminder sessions retain the verified outer scope through success and failure', async () => {
+  const db = createSqliteDatabase(open);
+  const verify = async () => {};
+  try {
+    await db.read(session => withPaymentReminderSession(session, verify, async scoped => {
+      assert.equal(paymentReminderSessionVersion(scoped), 13);
+      await withPaymentReminderSession(scoped, verify, async nested => {
+        assert.equal(paymentReminderSessionVersion(nested), 13);
+      }, 13);
+      await assert.rejects(withPaymentReminderSession(scoped, verify, async () => { throw Error('synthetic nested failure'); }, 13));
+      await assert.rejects(withPaymentReminderSession(scoped, verify, async () => {}, 12), /Conflicting/);
+      assert.equal(paymentReminderSessionVersion(scoped), 13);
+    }, 13).then(() => { assert.equal(paymentReminderSessionVersion(session), null); }));
+  } finally { await db.close(); }
 });

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash, X509Certificate, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { acceptanceContext, bindAcceptance } from '../../scripts/native/qa-acceptance-scope.mjs';
 import { patchQaSigning, restoreQaSigning, verifyOutputMetadata, verifyBadging, verifyCertificate, verifyApkEntries, verifyPreparation, certificateDigestFromDer, verifyGradleSigningReport, formatGradleFailure, runGradle } from '../../scripts/native/compile-mobile-qa-apk.mjs';
 
 const TEMPLATE_SIGNING="    signingConfigs {\n        debug {\n            storeFile file('debug.keystore')\n            storePassword 'android'\n            keyAlias 'androiddebugkey'\n            keyPassword 'android'\n        }\n    }";
@@ -18,7 +19,12 @@ const goodCert="Number of signers: 1\nSigner #1 certificate SHA-256 digest: "+ce
 const entries="AndroidManifest.xml\nclasses.dex\nassets/index.android.bundle\nlib/arm64-v8a/libreactnative.so\nlib/arm64-v8a/libhermesvm.so\nlib/x86_64/libreactnative.so\nlib/x86_64/libhermesvm.so\n";
 const digestKeys=["appConfigSha256","appGradleSha256","wrapperPropertiesSha256","gradleWrapperJarSha256","bundleSha256","manifestSha256","hostSha256","legacyBackupSha256","extractionBackupSha256","templateSha256","localNetworkPolicySha256"];
 function metadataFixture(){return {artifactType:{type:'APK'},applicationId:'com.tanik',variantName:'debug',elements:[{outputFile:'app-debug.apk',type:'SINGLE',filters:[],versionName:'0.1.0',versionCode:1}]};}
-function preparedFixture(){return {sourceSha:'b'.repeat(40),applicationId:'com.tanik',label:'Tanik',mode:'embedded-development-synthetic-only',bundleBytes:512,apkBuilt:false,deviceAccepted:false,...Object.fromEntries(digestKeys.map(k=>[k,'a'.repeat(64)]))};}
+const expectedAcceptance = acceptanceContext({route:'hosted',scope:'standard'});
+function preparedFixture(){
+  // Synthetic contract fixture only; no native files or device acceptance measured.
+  const evidence = {sourceSha:'b'.repeat(40),applicationId:'com.tanik',label:'Tanik',mode:'embedded-development-synthetic-only',bundleBytes:512,apkBuilt:false,deviceAccepted:false,...Object.fromEntries(digestKeys.map(k=>[k,'a'.repeat(64)]))};
+  return {...evidence,acceptance:bindAcceptance(expectedAcceptance,evidence.sourceSha,evidence)};
+}
 
 test("patch reviewed Gradle signing exactly once without embedding a password", function(){const patched=patchQaSigning(gradleFixture);assert.ok(patched.includes("System.getenv('TANIK_QA_KEY_PASSWORD')"));assert.ok(!patched.includes("storePassword 'android'"));for(const text of [gradleFixture.replace("file('debug.keystore')","file('other.jks')"),gradleFixture+TEMPLATE_SIGNING,gradleFixture.replace('debuggableVariants','other'),patched,gradleFixture+'applicationIdSuffix ".other"\n'])assert.throws(()=>patchQaSigning(text));});
 
@@ -47,7 +53,11 @@ test("ZIP entries require both native runtimes and reject extra ABIs, private ke
     assert.throws(()=>verifyApkEntries(list));
 });
 
-test("prepared native evidence must match each digest and source before compilation", function(){const e=preparedFixture();verifyPreparation(e,e.sourceSha,e);for(const k of digestKeys)assert.throws(()=>verifyPreparation(e,e.sourceSha,{...e,[k]:'c'.repeat(64)}));assert.throws(()=>verifyPreparation({...e,apkBuilt:true},e.sourceSha,e));assert.throws(()=>verifyPreparation(e,'c'.repeat(40),e));assert.throws(()=>verifyPreparation(e,e.sourceSha,{...e,bundleBytes:1}));});
+test("prepared native evidence must match each digest and source before compilation", function(){const e=preparedFixture();verifyPreparation(e,e.sourceSha,e,expectedAcceptance);for(const k of digestKeys)assert.throws(()=>verifyPreparation(e,e.sourceSha,{...e,[k]:'c'.repeat(64)},expectedAcceptance));assert.throws(()=>verifyPreparation({...e,apkBuilt:true},e.sourceSha,e,expectedAcceptance));assert.throws(()=>verifyPreparation(e,'c'.repeat(40),e,expectedAcceptance));assert.throws(()=>verifyPreparation(e,e.sourceSha,{...e,bundleBytes:1},expectedAcceptance));
+  for(const acceptance of [undefined,{...e.acceptance,sha256:'c'.repeat(64)},bindAcceptance(expectedAcceptance,'c'.repeat(40),e),bindAcceptance(expectedAcceptance,e.sourceSha,{...e,bundleSha256:'c'.repeat(64)}),bindAcceptance(expectedAcceptance,e.sourceSha,{...e,bundleBytes:513})])
+    assert.throws(()=>verifyPreparation({...e,acceptance},e.sourceSha,e,expectedAcceptance));
+  assert.throws(()=>verifyPreparation(e,e.sourceSha,e,{route:'local',scope:'pr47-reset-only'}));
+});
 
 test('compile step stays isolated, bounded, ephemeral and release-free',()=>{
   const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').split('\n  sign:\n')[0];

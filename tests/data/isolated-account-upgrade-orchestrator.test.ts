@@ -1839,18 +1839,25 @@ for (const boundary of ['6', 'account-insert', 'receipt-insert', 'commit', 'comm
     const moduleUrl = new URL('../../src/platform/accounts/isolated-account-upgrade-orchestrator.ts', import.meta.url).href;
     const script = `
       import { DatabaseSync } from 'node:sqlite';
+      import { writeSync } from 'node:fs';
       import { createV10DevelopmentAccountComposition } from ${JSON.stringify(moduleUrl)};
       let version = 0;
+      function terminate() {
+        // A checkpoint and distinct natural-exit sentinel distinguish termination from child failure.
+        writeSync(1, 'checkpoint:' + ${JSON.stringify(boundary)} + '\\n');
+        process.kill(process.pid, 'SIGKILL');
+        process.exit(75);
+      }
       const owner = createV10DevelopmentAccountComposition(async () => {
         const db = new DatabaseSync(process.argv[1]);
         return {
           exec: async sql => {
-            if (${JSON.stringify(boundary)} === 'commit' && version === 10 && sql === 'COMMIT') process.kill(process.pid, 'SIGKILL');
+            if (${JSON.stringify(boundary)} === 'commit' && version === 10 && sql === 'COMMIT') terminate();
             db.exec(sql);
-            if (${JSON.stringify(boundary)} === 'committed' && version === 10 && sql === 'COMMIT') process.kill(process.pid, 'SIGKILL');
+            if (${JSON.stringify(boundary)} === 'committed' && version === 10 && sql === 'COMMIT') terminate();
             const match = /^PRAGMA user_version = (\\d+)$/.exec(sql);
             if (match) version = Number(match[1]);
-            if (${JSON.stringify(boundary)} === '6' && version === 6) process.kill(process.pid, 'SIGKILL');
+            if (${JSON.stringify(boundary)} === '6' && version === 6) terminate();
           },
           first: async (sql, params) => db.prepare(sql).get(...params) ?? null,
           all: async (sql, params) => db.prepare(sql).all(...params),
@@ -1858,7 +1865,7 @@ for (const boundary of ['6', 'account-insert', 'receipt-insert', 'commit', 'comm
             const result = db.prepare(sql).run(...params);
             if ((${JSON.stringify(boundary)} === 'account-insert' && sql.startsWith('INSERT INTO accounts(')) ||
                 (${JSON.stringify(boundary)} === 'receipt-insert' && sql.startsWith('INSERT INTO account_create_operations('))) {
-              process.kill(process.pid, 'SIGKILL');
+              terminate();
             }
             return { changes: Number(result.changes) };
           },
@@ -1870,7 +1877,12 @@ for (const boundary of ['6', 'account-insert', 'receipt-insert', 'commit', 'comm
     const child = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script, path], {
       encoding: 'utf8', timeout: 20000,
     });
-    assert.ifError(child.error); assert.equal(child.signal, 'SIGKILL', child.stderr);
+    assert.ifError(child.error);
+    assert.equal(child.stdout.trim(), 'checkpoint:' + boundary);
+    assert.equal(child.stderr.replace(/^.*ExperimentalWarning.*(?:\r?\n|$)/gm, '').replace(/^.*Use .*trace-warnings.*(?:\r?\n|$)/gm, '').trim(), '');
+    // Windows TerminateProcess reports exit code 1 for self-SIGKILL, not a POSIX signal.
+    assert.deepEqual({status: child.status, signal: child.signal}, process.platform === 'win32' ?
+      {status: 1, signal: null} : {status: null, signal: 'SIGKILL'});
     // Let SQLite itself recover its hot journal through an ordinary writable open.
     raw(path, db => { assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, boundary === 'committed' ? 10 : 0); });
     if (boundary !== 'committed') assert.deepEqual(physical(path), before);
