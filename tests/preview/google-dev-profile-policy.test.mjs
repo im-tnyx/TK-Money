@@ -39,6 +39,14 @@ test('unsupported profiles and combinations fail closed', () => {
     { signing: 'persistent-test' }, { prNumber: '47' }, { head: 'd'.repeat(40) }, {base}])
     assert.throws(() => requireBuildProfile(env, { ...selected, ...patch }, api));
 });
+test('Google development denies an empty or missing SHA even on current main', () => {
+  for (const value of ['',undefined]) {
+    let called = false;
+    assert.throws(() => requireBuildProfile({ ...env, QA_EXPECTED_SHA: value }, selected,
+      (...args) => { called = true; return api(...args); }), /exact trusted main/);
+    assert.equal(called, false);
+  }
+});
 test('stale SHA, PR source and altered tree fail closed', () => {
   assert.throws(() => requireBuildProfile({ ...env, QA_EXPECTED_SHA: base }, selected, api));
   assert.throws(() => requireBuildProfile({ ...env, GITHUB_SHA: base }, selected, api));

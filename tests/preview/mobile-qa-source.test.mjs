@@ -217,7 +217,7 @@ test('workflow is manual, read-only, main-orchestrated and QA build pipeline', (
   assert.doesNotMatch(workflow, /secrets\.|: write\b|environment:|gradlew/);
   assert.match(workflow, /ref: \$\{\{ github\.sha \}\}/);
   assert.match(workflow, /persist-credentials: false/);
-  assert.match(workflow, /expected_sha:\n        description: Optional exact 40-character HEAD SHA \(blank uses current main or latest PR HEAD\)\n        required: false\n        type: string\n        default: ''/);
+  assert.match(workflow, /expected_sha:\n        description: Exact 40-character HEAD SHA \(required for Google development, optional for standard QA\)\n        required: false\n        type: string\n        default: ''/);
   const admission=workflow.split('\n  prepare:\n')[0];
   const preparation=workflow.slice(admission.length);
   assert.equal((admission.match(/QA_EXPECTED_SHA: \$\{\{ inputs\.expected_sha \}\}/g)||[]).length,2);

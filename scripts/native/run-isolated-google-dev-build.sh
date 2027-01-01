@@ -17,7 +17,7 @@ runner_uid=$(id -u); runner_gid=$(id -g)
 test "$(stat -c '%u:%g' "$trusted")" = "$runner_uid:$runner_gid"
 test "$(stat -c '%u:%g' "$trusted_git")" = "$runner_uid:$runner_gid"
 test "$(git -C "$trusted" rev-parse HEAD)" = "$head"
-test "$(git -C "$trusted" rev-parse HEAD^{tree})" = "$tree"
+test "$(git -C "$trusted" rev-parse 'HEAD^{tree}')" = "$tree"
 test "$(sha256sum "$trusted/package-lock.json" | cut -d ' ' -f1)" = "$lock"
 
 build_user=tanik_pr_build
@@ -46,13 +46,15 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 status=0
 # Neither child stream is interpreted as GitHub Actions workflow commands.
-sudo -u "$build_user" env -i \
-  PATH="$PATH" HOME="$scratch/home" TMPDIR="$scratch/tmp" USER="$build_user" LOGNAME="$build_user" \
-  CI=true JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_HOME" \
-  RUNNER_TEMP="$scratch" GITHUB_WORKSPACE="$trusted" \
-  EXPO_OWNER="${EXPO_OWNER:-}" EXPO_SLUG="${EXPO_SLUG:-}" EAS_PROJECT_ID="${EAS_PROJECT_ID:-}" \
-  bash "$trusted/scripts/native/build-google-dev-apk.sh" "$isolated_source" "$head" "$tree" "$lock" "$output" \
-  </dev/null >"$scratch/build.log" 2>&1 || status=$?
+# Open the capture as the trusted parent before changing the child UID.
+{
+  sudo -u "$build_user" env -i \
+    PATH="$PATH" HOME="$scratch/home" TMPDIR="$scratch/tmp" USER="$build_user" LOGNAME="$build_user" \
+    CI=true JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_HOME" \
+    RUNNER_TEMP="$scratch" GITHUB_WORKSPACE="$trusted" \
+    EXPO_OWNER="${EXPO_OWNER:-}" EXPO_SLUG="${EXPO_SLUG:-}" EAS_PROJECT_ID="${EAS_PROJECT_ID:-}" \
+    bash "$trusted/scripts/native/build-google-dev-apk.sh" "$isolated_source" "$head" "$tree" "$lock" "$output"
+} </dev/null >"$scratch/build.log" 2>&1 || status=$?
 
 cleanup_build
 remaining=0

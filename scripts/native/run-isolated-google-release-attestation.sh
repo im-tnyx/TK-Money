@@ -10,7 +10,7 @@ verify_isolated_source() {
   test -f "$isolated_source/package-lock.json" && test ! -L "$isolated_source/package-lock.json" || return 1
   test "$(realpath -e "$isolated_source")" = "$isolated_source" || return 1
   actual_head=$(git --git-dir="$trusted_git" --work-tree="$isolated_source" rev-parse HEAD) || return 1
-  actual_tree=$(git --git-dir="$trusted_git" --work-tree="$isolated_source" rev-parse HEAD^{tree}) || return 1
+  actual_tree=$(git --git-dir="$trusted_git" --work-tree="$isolated_source" rev-parse 'HEAD^{tree}') || return 1
   actual_lock=$(sha256sum "$isolated_source/package-lock.json" | cut -d ' ' -f1) || return 1
   status=$(git --git-dir="$trusted_git" --work-tree="$isolated_source" status --porcelain=v1 --untracked-files=no) || return 1
   test "$actual_head" = "$head" && test "$actual_tree" = "$tree" && test "$actual_lock" = "$lock" && test -z "$status"
@@ -24,13 +24,14 @@ fi
 if [[ ${1:-} == --child ]]; then
   source_dir=${2:?source}; head=${3:?head}; tree=${4:?tree}; lock=${5:?lock}
   test "$(git -C "$source_dir" rev-parse HEAD)" = "$head"
-  test "$(git -C "$source_dir" rev-parse HEAD^{tree})" = "$tree"
+  test "$(git -C "$source_dir" rev-parse 'HEAD^{tree}')" = "$tree"
   test "$(sha256sum "$source_dir/package-lock.json" | cut -d ' ' -f1)" = "$lock"
   test -z "$(git -C "$source_dir" status --porcelain=v1 --untracked-files=all)"
   cd "$source_dir"
+  # shellcheck source=scripts/native/prepare-google-dev-source.sh
   source "$(dirname -- "$0")/prepare-google-dev-source.sh" 1>&2
   test "$(git rev-parse HEAD)" = "$head"
-  test "$(git rev-parse HEAD^{tree})" = "$tree"
+  test "$(git rev-parse 'HEAD^{tree}')" = "$tree"
   test "$(sha256sum package-lock.json | cut -d ' ' -f1)" = "$lock"
   cd android
   # Only this invocation writes stdout. The trusted parent redirects it to a runner-owned file.
@@ -52,7 +53,7 @@ runner_temp=$(realpath -e "${RUNNER_TEMP:?runner temp}")
 [[ $head =~ ^[a-f0-9]{40}$ && $tree =~ ^[a-f0-9]{40}$ && $lock =~ ^[a-f0-9]{64}$ && $artifact =~ ^[a-f0-9]{64}$ ]]
 test "$head" = "$GITHUB_SHA" # A PR-controlled Gradle tree cannot issue protected signing evidence.
 test "$(git -C "$source_dir" rev-parse HEAD)" = "$head"
-test "$(git -C "$source_dir" rev-parse HEAD^{tree})" = "$tree"
+test "$(git -C "$source_dir" rev-parse 'HEAD^{tree}')" = "$tree"
 test "$(sha256sum "$source_dir/package-lock.json" | cut -d ' ' -f1)" = "$lock"
 
 build_user=tanik_release_attest
@@ -79,13 +80,16 @@ trap cleanup_measurement EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 status=0
-sudo -u "$build_user" env -i \
-  PATH="$PATH" HOME="$scratch/home" TMPDIR="$scratch/tmp" USER="$build_user" LOGNAME="$build_user" \
-  CI=true JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_HOME" \
-  RUNNER_TEMP="$scratch/tmp" EXPO_OWNER="${EXPO_OWNER:-}" EXPO_SLUG="${EXPO_SLUG:-}" \
-  EAS_PROJECT_ID="${EAS_PROJECT_ID:-}" \
-  bash "$trusted/scripts/native/run-isolated-google-release-attestation.sh" --child \
-    "$isolated_source" "$head" "$tree" "$lock" > "$graph" 2>/dev/null || status=$?
+# Open the capture as the trusted parent before changing the child UID.
+{
+  sudo -u "$build_user" env -i \
+    PATH="$PATH" HOME="$scratch/home" TMPDIR="$scratch/tmp" USER="$build_user" LOGNAME="$build_user" \
+    CI=true JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_HOME" \
+    RUNNER_TEMP="$scratch/tmp" EXPO_OWNER="${EXPO_OWNER:-}" EXPO_SLUG="${EXPO_SLUG:-}" \
+    EAS_PROJECT_ID="${EAS_PROJECT_ID:-}" \
+    bash "$trusted/scripts/native/run-isolated-google-release-attestation.sh" --child \
+      "$isolated_source" "$head" "$tree" "$lock"
+} </dev/null > "$graph" 2>/dev/null || status=$?
 sudo pkill -KILL -u "$build_user" 2>/dev/null || true
 remaining=0
 sudo pgrep -u "$build_user" >/dev/null || remaining=$?

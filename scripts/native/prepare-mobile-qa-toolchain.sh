@@ -32,7 +32,7 @@ export ANDROID_HOME="${ANDROID_HOME:?Android SDK unavailable}"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 java_version=$(java -version 2>&1) || fail 'Read JDK version' "$?"
 java_banner=${java_version%%$'\n'*}
-check "JDK $jdk_major (actual: $java_banner)" grep -Eq "^openjdk version \"$jdk_major[.]" <<< "$java_version"
+check "JDK $jdk_major (actual: $java_banner)" grep -Eq "^openjdk version \"${jdk_major}[.]" <<< "$java_version"
 sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 check 'SDK manager executable' test -x "$sdk"
 check 'APK analyzer executable' test -x "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"

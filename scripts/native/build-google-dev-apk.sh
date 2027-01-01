@@ -21,7 +21,7 @@ output=${5:?private output directory}
 sdk=${ANDROID_HOME:?Android SDK}
 validate_paths "$workspace" "$output" "$RUNNER_TEMP"
 test "$(git -C "$workspace" rev-parse HEAD)" = "$head"
-test "$(git -C "$workspace" rev-parse HEAD^{tree})" = "$tree"
+test "$(git -C "$workspace" rev-parse 'HEAD^{tree}')" = "$tree"
 test "$(sha256sum "$workspace/package-lock.json" | cut -d ' ' -f1)" = "$lock"
 test -z "$(git -C "$workspace" status --porcelain=v1 --untracked-files=all)"
 
@@ -51,7 +51,7 @@ trap 'kill "$monitor" 2>/dev/null || true' EXIT
 cd "$workspace"
 source "$GITHUB_WORKSPACE/scripts/native/prepare-google-dev-source.sh"
 test "$(git rev-parse HEAD)" = "$head"
-test "$(git rev-parse HEAD^{tree})" = "$tree"
+test "$(git rev-parse 'HEAD^{tree}')" = "$tree"
 test "$(sha256sum package-lock.json | cut -d ' ' -f1)" = "$lock"
 
 cd android

@@ -666,7 +666,7 @@ jobs:
           CANDIDATE_SHA256: ${{ needs.google_prepare.outputs.apk_sha256 }}
         run: |
           set -euo pipefail
-          test "$(git -C "$QA_WORKSPACE" rev-parse HEAD^{tree})" = "$SOURCE_TREE"
+          test "$(git -C "$QA_WORKSPACE" rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
           bash scripts/native/run-isolated-google-release-attestation.sh \
             "$QA_WORKSPACE" "$SOURCE_SHA" "$SOURCE_TREE" "$LOCK_DIGEST" "$CANDIDATE_SHA256"
 
@@ -748,7 +748,7 @@ jobs:
           test "$ATTESTED" = true
           test "$BUILD_LOCK" = "$ATTESTED_LOCK"
           test "$SOURCE_SHA" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^{tree})" = "$SOURCE_TREE"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$SOURCE_TREE"
           test "$(sha256sum package-lock.json | cut -d ' ' -f1)" = "$BUILD_LOCK"
           python3 scripts/native/release-graph-attestation.py verify \
             --encoded "$ATTESTATION" --digest "$ATTESTATION_SHA256" \
