@@ -29,7 +29,9 @@ internal object BackupPresence {
     return try {
       val credentialRoot = context.applicationInfo.dataDir
       val deviceRoot = context.createDeviceProtectedStorageContext().dataDir.path
-      val stores = setOf(credentialRoot, deviceRoot).map { inspectPreferences(File(it), context.packageName) }
+      val stores = setOf(credentialRoot, deviceRoot).map {
+        inspectPreferences(File(it), context.packageName, it == credentialRoot)
+      }
       // Enumerate Android app-local alias metadata only. Never retrieve keys.
       val aliases = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.aliases().toList()
       when {
@@ -43,6 +45,10 @@ internal object BackupPresence {
   }
 
   private fun inspectPreferences(root: File, packageName: String): Presence {
+    return inspectPreferences(root, packageName, false)
+  }
+
+  private fun inspectPreferences(root: File, packageName: String, credentialProtected: Boolean): Presence {
     val entries = root.listFiles() ?: return Presence.UNKNOWN
     val directory = entries.firstOrNull { it.name == "shared_prefs" } ?: return Presence.VERIFIED_ABSENT
     if (directory.canonicalFile != File(root.canonicalFile, "shared_prefs")) return Presence.UNKNOWN
@@ -53,6 +59,12 @@ internal object BackupPresence {
       if (base.contains("google", true) || base.contains("signIn", true)) return Presence.VERIFIED_PRESENT
       if (!file.isFile || file.canonicalFile != File(directory.canonicalFile, file.name)) {
         uncertain = true
+        continue
+      }
+      if (credentialProtected && base in setOf("expo.modules.kotlin.PersistentDataManager.xml", "expo_ui_preferences.xml")) {
+        // MODE_PRIVATE writers use the credential-protected React context only.
+        // Activity-result bundles may contain authentication state: only an empty map is safe.
+        if (file.name != base || !verifiedFrameworkShape(file, base == "expo_ui_preferences.xml")) uncertain = true
         continue
       }
       if (base in nonCustodyPreferences) continue
@@ -68,6 +80,38 @@ internal object BackupPresence {
       }
     }
     return if (uncertain) Presence.UNKNOWN else Presence.VERIFIED_ABSENT
+  }
+
+  private fun verifiedFrameworkShape(file: File, systemUi: Boolean): Boolean {
+    if (file.length() !in 1L..262144L) return false
+    return try {
+      file.inputStream().use { input ->
+        val parser = Xml.newPullParser()
+        if (parser.getFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL)) parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
+        parser.setInput(input, "UTF-8")
+        var rootSeen = false
+        var rootClosed = false
+        var colorSeen = false
+        while (parser.nextToken() != XmlPullParser.END_DOCUMENT) {
+          when (parser.eventType) {
+            XmlPullParser.DOCDECL, XmlPullParser.ENTITY_REF, XmlPullParser.COMMENT, XmlPullParser.PROCESSING_INSTRUCTION -> return false
+            XmlPullParser.TEXT, XmlPullParser.CDSECT -> if (!parser.text.isNullOrBlank()) return false
+            XmlPullParser.START_TAG -> {
+              if (parser.depth == 1 && !rootSeen && !rootClosed && parser.name == "map" && parser.attributeCount == 0) {
+                rootSeen = true
+              } else {
+                if (!rootSeen || rootClosed || !systemUi || colorSeen || parser.depth != 2 || parser.name != "int" || parser.attributeCount != 2 ||
+                  parser.getAttributeValue(null, "name") != "expoRootBackgroundColor" ||
+                  parser.getAttributeValue(null, "value")?.toIntOrNull() == null) return false
+                colorSeen = true
+              }
+            }
+            XmlPullParser.END_TAG -> if (parser.depth == 1) rootClosed = true
+          }
+        }
+        rootSeen && rootClosed
+      }
+    } catch (_: Exception) { false }
   }
 
   private fun inspectEntries(file: File): Presence {
