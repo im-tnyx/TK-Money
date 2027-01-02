@@ -122,4 +122,68 @@ test('main card workflow publishes only after validation, isolates the token and
   assert.equal(upload.with.name, download.with.name);
   assert.ok(upload.if.includes("github.event_name == 'push'"));
   assert.ok(!workflow.jobs.validate.steps.some(s => s.env?.EXPO_TOKEN));
+  const installCliIndex = job.steps.findIndex(s => s.id === 'verified_cli');
+  assert.ok(installCliIndex >= 0 && installCliIndex < job.steps.length - 1);
+  assert.equal(job.steps[installCliIndex].if, "steps.current.outputs.publish == 'true'");
+  assert.equal(job.steps[installCliIndex].run, 'bash .github/scripts/eas/install-verified-eas-cli.sh');
+  assert.ok(!job.steps[installCliIndex].env?.EXPO_TOKEN && !job.steps[installCliIndex].env?.GH_TOKEN);
+  const installApp = job.steps[installCliIndex + 1];
+  assert.equal(installApp.env.NPM_CONFIG_CACHE, '${{ steps.verified_cli.outputs.app_cache }}');
+  assert.ok(installApp.run.includes('npm ci --ignore-scripts --no-audit --no-fund --cache "$NPM_CONFIG_CACHE" --registry=https://registry.npmjs.org'));
+  assert.ok(!installApp.run.includes('--prefix .github/preview-eas-cli'));
+  assert.equal(tokenSteps[0].env.EAS_CLI_ROOT, '${{ steps.verified_cli.outputs.cli_root }}');
+  assert.ok(tokenSteps[0].run.includes('test -x "$EAS_CLI_ROOT/node_modules/.bin/eas"'));
+  assert.ok(tokenSteps[0].run.includes('cliRoot: process.env.EAS_CLI_ROOT'));
 });
+
+test('publishPreview honors an explicit absolute cliRoot and fails closed on invalid roots', () => withProductionIdentity(() => {
+  const isolatedRoot = mkdtempSync(join(tmpdir(), 'tanik-verified-cli-'));
+  try {
+    const expectedEas = join(isolatedRoot, 'node_modules/.bin/eas');
+    const calledBins = [];
+    const branch = 'expo-go-preview';
+    const report = publishPreview({ platform: 'all', expectedHead: head, cliRoot: isolatedRoot }, {
+      verifySource: () => head,
+      cliExists: bin => bin === expectedEas,
+      execute: bin => {
+        if (bin === process.execPath) return JSON.stringify({
+          owner: 'tnyx-23', slug: 'tanik', sdkVersion: '58.0.0', runtimeVersion: { policy: 'sdkVersion' },
+          extra: { eas: { projectId: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5' },
+            syntheticV10Preview: 'tk-money-synthetic-v10-expo-go-v1' },
+          updates: { url: 'https://u.expo.dev/2c9820da-ab05-4bd0-9cf5-f6c646667cc5' },
+        });
+        calledBins.push(bin);
+        return JSON.stringify([{ name: branch, updates: ['android', 'ios'].map(platform => ({
+          platform, id: platform === 'ios' ? '11111111-1111-1111-1111-111111111111' : '22222222-2222-2222-2222-222222222222',
+          group: '33333333-3333-3333-3333-333333333333', runtime: { version: 'exposdk:58.0.0' },
+          gitCommitHash: head, isGitWorkingTreeDirty: false,
+        })) }]);
+      },
+      spawn: () => { throw Error('Should not republish when already aligned.'); },
+    });
+    assert.equal(report.unchanged, true);
+    assert.deepEqual(calledBins, [expectedEas]);
+    for (const badRoot of ['', 'relative/cli-root', `${isolatedRoot}\n`]) {
+      assert.throws(() => publishPreview({ platform: 'all', expectedHead: head, cliRoot: badRoot }, {
+        verifySource: () => head,
+        cliExists: () => true,
+        execute: () => JSON.stringify({
+          owner: 'tnyx-23', slug: 'tanik', sdkVersion: '58.0.0', runtimeVersion: { policy: 'sdkVersion' },
+          extra: { eas: { projectId: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5' },
+            syntheticV10Preview: 'tk-money-synthetic-v10-expo-go-v1' },
+          updates: { url: 'https://u.expo.dev/2c9820da-ab05-4bd0-9cf5-f6c646667cc5' },
+        }),
+      }), /absolute path/);
+    }
+    assert.throws(() => publishPreview({ platform: 'all', expectedHead: head, cliRoot: isolatedRoot }, {
+      verifySource: () => head,
+      cliExists: () => false,
+      execute: () => JSON.stringify({
+        owner: 'tnyx-23', slug: 'tanik', sdkVersion: '58.0.0', runtimeVersion: { policy: 'sdkVersion' },
+        extra: { eas: { projectId: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5' },
+          syntheticV10Preview: 'tk-money-synthetic-v10-expo-go-v1' },
+        updates: { url: 'https://u.expo.dev/2c9820da-ab05-4bd0-9cf5-f6c646667cc5' },
+      }),
+    }), /isolated install root/);
+  } finally { rmSync(isolatedRoot, { recursive: true, force: true }); }
+}));
