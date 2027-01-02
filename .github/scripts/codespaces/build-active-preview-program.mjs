@@ -1,3 +1,4 @@
+import { actionsRepository } from '../../../scripts/native/repository-identity.mjs';
 import expoProject from '../../../config/expo-project.cjs';
 const { resolveExpoProject } = expoProject;
 // Build a closed import graph from trusted infrastructure files. No source
@@ -33,17 +34,22 @@ export function buildMetroProgram(path, read) {
     ? '../../config/expo-project.cjs' : '../../../config/expo-project.cjs', packedProject(read));
 }
 
-export function buildActivePreviewProgram(read) {
+export function buildActivePreviewProgram(read, env = process.env) {
+  const repository = actionsRepository(env);
+  const identity = asData(read('scripts/native/repository-identity.mjs'));
+  const bindIdentity = path => replaceImport(read(dir + path), '../../../scripts/native/repository-identity.mjs', identity);
   const ownership = asData(read(ownershipPath));
-  const snapshot = asData(read(dir + 'verify-pr-preview-pr-snapshot.mjs'));
+  const snapshot = asData(bindIdentity('verify-pr-preview-pr-snapshot.mjs'));
   const sourceTree = asData(read(dir + 'verify-preview-source-tree.mjs'));
-  const selector = asData(replaceImport(replaceImport(read(dir + 'authorize-codespaces-preview.mjs'),
+  const selector = asData(replaceImport(replaceImport(bindIdentity('authorize-codespaces-preview.mjs'),
     './verify-pr-preview-pr-snapshot.mjs', snapshot), './verify-preview-source-tree.mjs', sourceTree));
   const starter = asData(buildMetroProgram('scripts/codespaces/start-codespace-expo.mjs', read));
   const probe = asData(buildMetroProgram(dir + 'verify-codespace-served-source.mjs', read));
   const protocol = asData(read(dir + 'event-relay/protocol.mjs'));
   const receiver = asData(replaceImport(read(dir + 'event-relay/receiver.mjs'), './protocol.mjs', protocol));
-  let worker = read(dir + 'active-preview-session.mjs');
+  // A missing or ambiguous marker fails the build. Never read the PR or remote
+  // process environment to decide where the scoped metadata token may go.
+  let worker = replaceImport(read(dir + 'active-preview-session.mjs'), 'im-tnyx/TK-Money', repository);
   for (const [specifier, url] of [
     ['./preflight-pr-codespaces-preview.mjs', ownership],
     ['../../../scripts/codespaces/start-codespace-expo.mjs', starter],

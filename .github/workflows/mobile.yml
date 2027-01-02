@@ -63,7 +63,7 @@ jobs:
         run: npx --no-install expo export --platform android --platform ios
 
       - name: Prepare main Projects-card SDK preview without publishing credentials
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'im-tnyx/TK-Money'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik') && github.repository_id == '1475367706' && github.repository_owner_id == '271889561'
         env:
           TANIK_EXPO_GO_PREVIEW: '1'
           EXPO_NO_DOTENV: '1'
@@ -78,7 +78,7 @@ jobs:
           JS
 
       - name: Upload this main commit's prepared SDK preview
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'im-tnyx/TK-Money'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik') && github.repository_id == '1475367706' && github.repository_owner_id == '271889561'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: tanik-main-card-${{ github.sha }}
@@ -89,7 +89,7 @@ jobs:
   publish_main_card:
     name: Publish main Expo Go Projects card
     needs: validate
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'im-tnyx/TK-Money'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik') && github.repository_id == '1475367706' && github.repository_owner_id == '271889561'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: tk-money-eas-preview-trusted

@@ -98,7 +98,7 @@ test('only production jobs exist and all preview operations remain strictly main
   assert.match(workflow.concurrency.group, /format\('tk-money-preview-denied-\{0\}', github\.run_id\)/);
   assert.equal(workflow.concurrency['cancel-in-progress'], false);
   assert.equal(live.needs, 'codespaces_eligibility');
-  assert.equal(live.if, "github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.event_name == 'workflow_dispatch' && inputs.operation == 'codespaces_live' && github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' && needs.codespaces_eligibility.result == 'success' && needs.codespaces_eligibility.outputs.approved == 'true'");
+  assert.equal(live.if, "(github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik') && github.repository_id == '1475367706' && github.repository_owner_id == '271889561' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.event_name == 'workflow_dispatch' && inputs.operation == 'codespaces_live' && github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' && needs.codespaces_eligibility.result == 'success' && needs.codespaces_eligibility.outputs.approved == 'true'");
   assert.equal(live.environment, 'tk-money-codespaces-trusted');
   assert.deepEqual(live.permissions, { contents: 'read', 'pull-requests': 'read' });
   assert.deepEqual(live.concurrency, { group: 'tk-money-codespaces-pr-preview', 'cancel-in-progress': false });
@@ -140,14 +140,15 @@ test('manual stop shares live serialization and can never run on a candidate or 
 
 test('stop accepts only an exact dedicated identity and confirms terminal shutdown idempotently', async () => {
   const { stopDedicatedPreview, requireStopDispatch } = await import('../../.github/scripts/codespaces/stop-dedicated-preview.mjs');
-  const env = { GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
+  const env = { GITHUB_REPOSITORY_ID: '1475367706', GITHUB_REPOSITORY_OWNER_ID: '271889561', GITHUB_ACTOR_ID: '271889561',
+  GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
     GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
     GITHUB_RUN_ATTEMPT: '1', PREVIEW_OPERATION: 'codespaces_stop' };
   assert.doesNotThrow(() => requireStopDispatch(env));
   for (const key of Object.keys(env)) assert.throws(() => requireStopDispatch({ ...env, [key]: 'invalid' }), /STOP_DISPATCH_DENIED/);
   const name = 'fixture-preview', id = '1234', path = '/user/codespaces/' + name;
   const metadata = { name, id: 1234, display_name: 'TK Money PR Preview Only',
-    repository: { full_name: 'im-tnyx/TK-Money' }, owner: { login: 'im-tnyx' } };
+    repository: { id: 1475367706, owner: { id: 271889561 }, full_name: 'im-tnyx/TK-Money' }, owner: { login: 'im-tnyx', id: 271889561 } };
   const calls = [];
   const states = ['Available', 'ShuttingDown', 'Shutdown'];
   const api = (method, endpoint) => {
@@ -186,6 +187,7 @@ test('relay stop fence never blocks unconditional Codespace shutdown on outage o
     Buffer.from(pkcs8).toString('base64').match(/.{1,64}/g).join('\n') +
     '\n-----END PRIVATE KEY-----\n';
   const env = {
+    GITHUB_REPOSITORY_ID: '1475367706', GITHUB_REPOSITORY_OWNER_ID: '271889561', GITHUB_ACTOR_ID: '271889561',
     GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
     GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_ACTOR: 'im-tnyx',
     TRIGGERING_ACTOR: 'im-tnyx', GITHUB_RUN_ATTEMPT: '1',

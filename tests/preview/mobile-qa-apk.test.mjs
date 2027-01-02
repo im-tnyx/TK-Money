@@ -60,7 +60,7 @@ test("prepared native evidence must match each digest and source before compilat
 });
 
 test('compile step stays isolated, bounded, ephemeral and release-free',()=>{
-  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').split('\n  sign:\n')[0];
+  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').replace(/\r\n/g,'\n').split('\n  sign:\n')[0];
   const helper=readFileSync(new URL('../../scripts/native/compile-mobile-qa-apk.mjs',import.meta.url),'utf8');
   assert.match(workflow,/timeout-minutes: 105/);
   assert.match(workflow,/tanik-mobile-qa-build-home\./);
@@ -213,7 +213,8 @@ test('Gradle diagnostics distinguish configuration and launcher failures and bou
 });
 
 test('real failing subprocess retains bounded safe Gradle details and exit status',()=>{
-  const env={...process.env,TANIK_QA_KEY_PASSWORD:'test-child-private-value'};
+  // An arbitrary inherited value (e.g. LC_ALL=C) can redact the safe text under test.
+  const env={TANIK_QA_KEY_PASSWORD:'test-child-private-value'};
   const child="console.log('> Task :app:assembleDebug FAILED'); console.error('* What went wrong:\\n> Compilation failed.\\n> '+process.env.TANIK_QA_KEY_PASSWORD); process.exit(7)";
   assert.throws(()=>runGradle(process.cwd(),process.execPath,['-e',child],{env,stage:'apk-assembly',timeout:10000}),error=>{
     assert.match(error.message,/Exit code: 7/);

@@ -5,7 +5,12 @@ set -euo pipefail
 umask 002
 
 readonly project_root="/var/lib/tk-money-preview/checkout"
-readonly expected_remote="https://github.com/im-tnyx/TK-Money"
+# Forwarded by the trusted runner after API and platform admission. This is
+# a consistency check on the stream, never standalone proof of ownership.
+readonly repository="${8:-}"
+[[ $# == 10 && ( "$repository" == im-tnyx/TK-Money || "$repository" == im-tnyx/tnik ) &&
+   "${9:-}" == 1475367706 && "${10:-}" == 271889561 ]] || exit 1
+readonly expected_remote="https://github.com/$repository"
 readonly target_sha="${1:-}"
 readonly pr_number="${2:-}"
 readonly bundle_path="${3:-}"
@@ -23,17 +28,20 @@ if [[ ! "$target_sha" =~ ^[0-9a-f]{40}$ || ! "$pr_number" =~ ^[1-9][0-9]*$ ||
 fi
 
 if [[ ! -d "$project_root/.git" && ! -f "$project_root/.git" ]]; then
-  echo "Refusing preview: expected TK-Money Codespace checkout is missing." >&2
+  echo "Refusing preview: expected managed Codespace checkout is missing." >&2
   exit 1
 fi
 
 cd "$project_root"
-actual_remote="$(git remote get-url origin)"
+# Preserve any whitespace in the URL. Command substitution normally strips every trailing LF.
+actual_remote="$(git remote get-url origin && printf .)"
+[[ "$actual_remote" == *$'\n.' ]] || exit 1
+actual_remote="${actual_remote%$'\n.'}"
 actual_remote="${actual_remote%.git}"
 if [[ "$actual_remote" != "$expected_remote" &&
-      "$actual_remote" != "git@github.com:im-tnyx/TK-Money" &&
-      "$actual_remote" != "ssh://git@github.com/im-tnyx/TK-Money" ]]; then
-  echo "Refusing preview: origin is not the approved TK-Money repository." >&2
+      "$actual_remote" != "git@github.com:$repository" &&
+      "$actual_remote" != "ssh://git@github.com/$repository" ]]; then
+  echo "Refusing preview: origin is not the admitted repository." >&2
   exit 1
 fi
 

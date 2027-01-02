@@ -23,7 +23,6 @@ NATIVE = ROOT / 'scripts/native'
 SDK = Path('/opt/android-sdk')
 JAVA = Path('/opt/tanik-jdk')
 PATH = f'{ROOT}/bin:{JAVA}/bin:/usr/bin:/bin'
-SOURCE = 'https://github.com/im-tnyx/TK-Money.git'
 PUBLIC = ('EXPO_OWNER', 'EXPO_SLUG', 'EAS_PROJECT_ID')
 FILES = ('Tanik-debug.apk', 'build-info.json', 'debug-dependencies.log', 'release-dependencies.log')
 MAX_ARCHIVE = 800 * 1024**2
@@ -58,9 +57,9 @@ def run(env, *args, cwd=ROOT, output=EMPTY, timeout=600):
                           check=True, timeout=timeout, close_fds=True).stdout
 
 
-def current(env, head):
-    observed = run(env, '/usr/bin/git', '-c', 'credential.helper=', 'ls-remote', '--exit-code', '--refs',
-                   SOURCE, 'refs/heads/main', output=subprocess.PIPE, timeout=120)
+def current(env, head, repository):
+    observed = run(env, ROOT / 'bin/node', HOST.with_name('android-main.mjs'),
+                   '--current', repository, output=subprocess.PIPE, timeout=150)
     require(observed == (head + '\trefs/heads/main\n').encode())
 
 
@@ -71,7 +70,7 @@ def checkout(env, head, tree):
     require(workspace.resolve(strict=True) == workspace and workspace.parent == Path(env['RUNNER_TEMP']))
     require(re.fullmatch('tanik-mobile-qa-[A-Za-z0-9]+', workspace.name))
     require(result['head'] == head and re.fullmatch('[0-9a-f]{64}', result['lockDigest']))
-    return workspace, result['lockDigest']
+    return workspace, result['lockDigest'], result['repository']
 
 
 def private(path, directory=False):
@@ -141,7 +140,7 @@ def worker(action, head, tree, identity, temp, env):
     with HOST.open('rb') as mutex:
         fcntl.flock(mutex, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with worker_session():
-            workspace, lock = checkout(env, head, tree)
+            workspace, lock, repository = checkout(env, head, tree)
             if action == 'metro':
                 # Static text. No user input becomes shell code.
                 script = ('set -euo pipefail; source "$1"; '
@@ -154,7 +153,7 @@ def worker(action, head, tree, identity, temp, env):
             output.mkdir(mode=0o700)
             run(env, '/bin/bash', NATIVE/'build-google-dev-apk.sh', workspace, head, tree, lock,
                 output, timeout=7200)
-        current(env, head)
+        current(env, head, repository)
         handoff, archive = temp / 'handoff', temp / 'handoff.zip'
         handoff.mkdir(mode=0o700)
         private(output, True)
@@ -167,7 +166,7 @@ def worker(action, head, tree, identity, temp, env):
             shutil.copyfileobj(stream, sys.stdout.buffer, 1024**2)
 
 
-def verify(directory, workspace, lock, head, tree, temp, env):
+def verify(directory, workspace, lock, head, tree, temp, env, repository):
     private(directory, True)
     require({f.name for f in directory.iterdir()} == set(FILES))
     for name in FILES:
@@ -180,14 +179,14 @@ def verify(directory, workspace, lock, head, tree, temp, env):
         '--debug-graph', directory/FILES[2], '--release-graph', directory/FILES[3],
         '--head', head, '--tree', tree, '--lock', lock, '--output', measurement)
     require(measurement.read_bytes() == (directory/FILES[1]).read_bytes())
-    current(env, head)
+    current(env, head, repository)
     return json.loads(measurement.read_bytes())['apkSha256']
 
 
 def operator(action, head, tree, identity, temp, env, existing=None):
     require(os.getuid() == pwd.getpwnam('node').pw_uid != 0)
     if action != 'metro':
-        workspace, lock = checkout(env, head, tree)
+        workspace, lock, repository = checkout(env, head, tree)
     if action == 'verify':
         directory = Path(existing)
         require(re.fullmatch(r'/tmp/tanik-android-ready-[a-z0-9_]+/candidate', str(directory)))
@@ -209,7 +208,7 @@ def operator(action, head, tree, identity, temp, env, existing=None):
         private(archive)
         directory = temp / 'candidate'
         run(env, '/usr/bin/python3', '-I', NATIVE/'google-dev-transport.py', 'unpack', archive, directory)
-    digest = verify(directory, workspace, lock, head, tree, temp, env)
+    digest = verify(directory, workspace, lock, head, tree, temp, env, repository)
     if action == 'build':
         ready = Path(tempfile.mkdtemp(prefix='tanik-android-ready-', dir='/tmp'))
         directory = directory.rename(ready / 'candidate')

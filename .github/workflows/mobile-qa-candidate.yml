@@ -18,7 +18,7 @@ jobs:
   checkpoint:
     name: Select Android candidate checkpoint (no APK)
     if: >-
-      github.repository == 'im-tnyx/TK-Money' &&
+      (github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik') && github.repository_id == '1475367706' && github.repository_owner_id == '271889561' &&
       github.actor == 'im-tnyx' &&
       github.event.pull_request.user.id == 271889561 &&
       github.event.pull_request.head.repo.id == 1475367706 &&
@@ -62,7 +62,7 @@ jobs:
     name: Build and verify exact Android candidate APK
     if: >-
       needs.checkpoint.outputs.full == 'true' &&
-      github.repository == 'im-tnyx/TK-Money' &&
+      (github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik') && github.repository_id == '1475367706' && github.repository_owner_id == '271889561' &&
       github.actor == 'im-tnyx' &&
       github.event.pull_request.user.id == 271889561 &&
       github.event.pull_request.head.repo.id == 1475367706 &&
@@ -85,7 +85,7 @@ jobs:
       - name: Require owner candidate event before checkout
         run: |
           set -euo pipefail
-          test "$GITHUB_REPOSITORY" = 'im-tnyx/TK-Money'
+          [[ "$GITHUB_REPOSITORY" == 'im-tnyx/TK-Money' || "$GITHUB_REPOSITORY" == 'im-tnyx/tnik' ]]
           test "$GITHUB_REPOSITORY_ID" = '1475367706'
           test "$GITHUB_REPOSITORY_OWNER_ID" = '271889561'
           test "$GITHUB_EVENT_NAME" = 'pull_request'
@@ -232,6 +232,8 @@ jobs:
           home="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-verify-home.XXXXXXXX")"
           env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C.UTF-8 \
             JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
+            GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_REPOSITORY_ID="$GITHUB_REPOSITORY_ID" \
+            GITHUB_REPOSITORY_OWNER_ID="$GITHUB_REPOSITORY_OWNER_ID" \
             node "$GITHUB_WORKSPACE/scripts/native/verify-mobile-qa-apk.mjs" \
               "$QA_WORKSPACE" "$RUNNER_TEMP" "$GITHUB_WORKSPACE" "$GITHUB_REPOSITORY" \
               "$ADMITTED_SOURCE" "$ADMITTED_PLATFORM" "$ADMITTED_MODE" "$SOURCE_SHA" "$ADMITTED_BASE" "$SOURCE_SHA" \
@@ -265,6 +267,8 @@ jobs:
           home="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-stage-home.XXXXXXXX")"
           env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C.UTF-8 \
             JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
+            GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_REPOSITORY_ID="$GITHUB_REPOSITORY_ID" \
+            GITHUB_REPOSITORY_OWNER_ID="$GITHUB_REPOSITORY_OWNER_ID" \
             node "$GITHUB_WORKSPACE/scripts/native/stage-mobile-qa-artifact.mjs" \
               "$QA_WORKSPACE" "$stage" "$RUNNER_TEMP" "$GITHUB_WORKSPACE" "$GITHUB_REPOSITORY" \
               "$ADMITTED_SOURCE" "$ADMITTED_PLATFORM" "$ADMITTED_MODE" "$SOURCE_SHA" "$ADMITTED_BASE" "$SOURCE_SHA" \
@@ -299,7 +303,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
-          test "$ARTIFACT_URL" = "https://github.com/im-tnyx/TK-Money/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT_ID"
+          test "$ARTIFACT_URL" = "https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT_ID"
           [[ "$ARTIFACT_DIGEST" =~ ^(sha256:)?[a-f0-9]{64}$ ]]
           test "$SIGNING_ROUTE" = ephemeral
           {

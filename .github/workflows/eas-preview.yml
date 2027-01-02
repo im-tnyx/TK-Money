@@ -38,7 +38,7 @@ env:
 jobs:
   select:
     if: >-
-      github.repository == 'im-tnyx/TK-Money' && github.ref == 'refs/heads/main' &&
+      (github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik') && github.repository_id == '1475367706' && github.repository_owner_id == '271889561' && github.ref == 'refs/heads/main' &&
       github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' && github.run_attempt == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 5

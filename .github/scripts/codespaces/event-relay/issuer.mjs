@@ -1,18 +1,19 @@
+import { isActionsRepository, OWNER_ID } from '../../../../scripts/native/repository-identity.mjs';
 // Isolated signing core, NOT an installed issuer or trust attestation.
 // An independently reviewed trusted-main caller must provide the private key
 // and independently revalidated immutable PR / dedicated Codespace tuple.
 // No network, secret reader, executable entrypoint or logging.
-import { AUDIENCE, CONTROL_AUDIENCE, REPO, REPO_ID, base64url, canonicalClaims,
+import { AUDIENCE, CONTROL_AUDIENCE, REPO_ID, base64url, canonicalClaims,
   canonicalControl, validClaims, validControl } from './protocol.mjs';
 
 const enc = new TextEncoder();
 const deny = () => { throw Error('RELAY_ISSUER_DENIED'); };
 
 export function createManualIssuer({ dispatch, privateKey, now = Date.now }) {
-  if (dispatch?.GITHUB_REPOSITORY !== REPO || dispatch.GITHUB_REF !== 'refs/heads/main' ||
+  if (!isActionsRepository(dispatch) || dispatch.GITHUB_ACTOR_ID !== String(OWNER_ID) || dispatch.GITHUB_REF !== 'refs/heads/main' ||
       dispatch.GITHUB_EVENT_NAME !== 'workflow_dispatch' || dispatch.GITHUB_RUN_ATTEMPT !== '1' ||
       dispatch.GITHUB_ACTOR !== 'im-tnyx' || dispatch.TRIGGERING_ACTOR !== 'im-tnyx' ||
-      dispatch.GITHUB_WORKFLOW_REF !== REPO + '/.github/workflows/expo-pr-preview.yml@refs/heads/main' ||
+      dispatch.GITHUB_WORKFLOW_REF !== dispatch.GITHUB_REPOSITORY + '/.github/workflows/expo-pr-preview.yml@refs/heads/main' ||
       !/^[a-f0-9]{40}$/.test(dispatch.GITHUB_SHA ?? '') ||
       !['codespaces_live', 'codespaces_stop'].includes(dispatch.PREVIEW_OPERATION) ||
       privateKey?.type !== 'private' || privateKey.algorithm?.name !== 'Ed25519' ||

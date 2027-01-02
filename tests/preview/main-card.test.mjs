@@ -8,7 +8,11 @@ import { recordPreparedCard, requirePreparedCard, verifyMainSource } from '../..
 import { publishPreview } from '../../scripts/expo-go/publish-preview.mjs';
 
 const head = 'a'.repeat(40);
-const productionIdentity = { EXPO_OWNER: 'tnyx-23', EXPO_SLUG: 'tanik',
+const cardContext = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'im-tnyx/TK-Money',
+  GITHUB_REPOSITORY_ID: '1475367706', GITHUB_REPOSITORY_OWNER_ID: '271889561',
+  GITHUB_RUN_ID: '57', GITHUB_RUN_ATTEMPT: '1',
+  GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main', GITHUB_SHA: head };
+const productionIdentity = { ...cardContext, EXPO_OWNER: 'tnyx-23', EXPO_SLUG: 'tanik',
   EAS_PROJECT_ID: '2c9820da-ab05-4bd0-9cf5-f6c646667cc5' };
 function withProductionIdentity(run) {
   const before = Object.fromEntries(Object.keys(productionIdentity).map(key => [key, process.env[key]]));
@@ -22,8 +26,7 @@ function withProductionIdentity(run) {
     }
   }
 }
-const context = () => ({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'im-tnyx/TK-Money',
-  GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main', GITHUB_SHA: head,
+const context = () => ({ ...cardContext,
   EXPO_TOKEN: 'synthetic-expo-secret', GH_TOKEN: 'synthetic-github-secret' });
 const gitFixture = overrides => (bin, args, options) => {
   assert.equal(bin, 'git');
@@ -32,12 +35,12 @@ const gitFixture = overrides => (bin, args, options) => {
   const key = args.join(' ');
   return ({ 'rev-parse HEAD': head, 'status --porcelain=v1 --untracked-files=normal': '',
     'remote get-url origin': 'https://github.com/im-tnyx/TK-Money.git',
-    'ls-remote --refs origin refs/heads/main': `${head}\trefs/heads/main\n`, ...overrides })[key];
+    '-c http.followRedirects=false ls-remote --refs origin refs/heads/main': `${head}\trefs/heads/main\n`, ...overrides })[key];
 };
 
 test('main card source requires exact main push, clean checkout and current remote SHA without Expo token', () => {
   assert.equal(verifyMainSource(head, gitFixture(), context()), head);
-  assert.equal(verifyMainSource(undefined, gitFixture(), {}), head, 'manual publication also requires current main source');
+  assert.equal(verifyMainSource(undefined, gitFixture(), {}, () => cardContext.GITHUB_REPOSITORY), head, 'manual publication also requires current main source');
   for (const change of [{ GITHUB_EVENT_NAME: 'pull_request' }, { GITHUB_REF: 'refs/heads/feat/test' },
     { GITHUB_REPOSITORY: 'someone/fork' }, { GITHUB_SHA: 'b'.repeat(40) }]) {
     assert.throws(() => verifyMainSource(head, gitFixture(), { ...context(), ...change }), /exact TK-Money main push/);
@@ -49,10 +52,10 @@ test('main card source requires exact main push, clean checkout and current remo
 
 test('obsolete source and malformed main refs cannot publish', () => {
   assert.throws(() => verifyMainSource(head, gitFixture({
-    'ls-remote --refs origin refs/heads/main': `${'b'.repeat(40)}\trefs/heads/main\n`,
+    '-c http.followRedirects=false ls-remote --refs origin refs/heads/main': `${'b'.repeat(40)}\trefs/heads/main\n`,
   }), context()), error => error.code === 'STALE_MAIN');
   for (const value of ['', `${head}\trefs/heads/other`, `${head}\trefs/heads/main\n${head}\trefs/heads/other`]) {
-    assert.throws(() => verifyMainSource(head, gitFixture({ 'ls-remote --refs origin refs/heads/main': value }), context()), /Unable to verify/);
+    assert.throws(() => verifyMainSource(head, gitFixture({ '-c http.followRedirects=false ls-remote --refs origin refs/heads/main': value }), context()), /Unable to verify/);
   }
 });
 
@@ -65,6 +68,10 @@ test('same-run SDK artifacts bind both platform bundles to main commit and publi
     const cleanGit = (bin, args) => args[0] === 'rev-parse' ? head : '';
     recordPreparedCard(dir, head, '58.0.0', cleanGit);
     requirePreparedCard(dir, head, '58.0.0');
+    for (const change of [{ GITHUB_REPOSITORY: 'im-tnyx/tnik' }, { GITHUB_REPOSITORY_ID: '1' },
+      { GITHUB_RUN_ID: '58' }, { GITHUB_RUN_ATTEMPT: '2' }, { GITHUB_REPOSITORY_OWNER_ID: undefined }]) {
+      assert.throws(() => requirePreparedCard(dir, head, '58.0.0', { ...cardContext, ...change }));
+    }
     assert.throws(() => requirePreparedCard(dir, 'b'.repeat(40), '58.0.0'), /differs/);
     assert.throws(() => requirePreparedCard(dir, head, '59.0.0'), /differs/);
     assert.throws(() => recordPreparedCard(dir, 'b'.repeat(40), '58.0.0', cleanGit), /does not match/);
@@ -100,7 +107,7 @@ test('main card workflow publishes only after validation, isolates the token and
   const workflow = require('js-yaml').load(readFileSync(new URL('../../.github/workflows/mobile.yml', import.meta.url), 'utf8'));
   const job = workflow.jobs.publish_main_card;
   assert.equal(job.needs, 'validate');
-  assert.equal(job.if, "github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'im-tnyx/TK-Money'");
+  assert.equal(job.if, "github.event_name == 'push' && github.ref == 'refs/heads/main' && (github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik') && github.repository_id == '1475367706' && github.repository_owner_id == '271889561'");
   assert.equal(job.environment, 'tk-money-eas-preview-trusted');
   assert.equal(job.concurrency['cancel-in-progress'], false);
   assert.equal(job.concurrency.group, 'tk-money-expo-go-main');

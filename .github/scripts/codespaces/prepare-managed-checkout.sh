@@ -7,7 +7,12 @@ umask 002
 readonly root=/var/lib/tk-money-preview/checkout
 readonly parent=/var/lib/tk-money-preview
 readonly private_git=/home/node/.cache/tk-money-expo-preview/source.git
-readonly remote=https://github.com/im-tnyx/TK-Money
+# Forwarded by the trusted runner after API and platform admission. This is
+# a consistency check on the stream, never standalone proof of ownership.
+readonly repository="${1:-}"
+[[ $# == 3 && ( "$repository" == im-tnyx/TK-Money || "$repository" == im-tnyx/tnik ) &&
+   "${2:-}" == 1475367706 && "${3:-}" == 271889561 ]] || exit 1
+readonly remote="https://github.com/$repository"
 
 [[ "$(id -un)" == node ]] || { echo 'PREVIEW_CHECKOUT_USER_DENIED' >&2; exit 1; }
 getent passwd tkpreview >/dev/null || { echo 'PREVIEW_WORKER_MISSING' >&2; exit 1; }
@@ -51,7 +56,7 @@ fi
 }
 grep -Fxq .expo "$private_git/info/exclude" || printf '%s\n' .expo >> "$private_git/info/exclude"
 [[ "$(git -C "$root" rev-parse --path-format=absolute --git-dir)" == "$private_git" &&
-   "$(git -C "$root" remote get-url origin)" == "$remote" &&
+   "$(git -C "$root" remote get-url origin && printf .)" == "$remote"$'\n.' &&
    "$(git -C "$root" config --local core.hooksPath)" == /dev/null ]] || {
   echo 'PREVIEW_GIT_IDENTITY_DENIED' >&2; exit 1;
 }

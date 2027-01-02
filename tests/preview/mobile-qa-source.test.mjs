@@ -194,7 +194,7 @@ test('explicit signing route admits only persistent main and rejects invalid req
 });
 
 test('workflow is manual, read-only, main-orchestrated and QA build pipeline', () => {
-  const workflow = readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml', import.meta.url), 'utf8').split('\n  sign:\n')[0];
+  const workflow = readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml', import.meta.url), 'utf8').replace(/\r\n/g,'\n').split('\n  sign:\n')[0];
   assert.match(workflow, /^name: TANIK MOBILE BUILD\n/);
   assert.match(workflow, /on:\n  workflow_dispatch:/);
   assert.match(workflow, /options: \[android, ios, all\]\n        default: android/);

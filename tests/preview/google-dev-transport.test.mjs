@@ -5,8 +5,9 @@ import { existsSync, linkSync, mkdtempSync, mkdirSync, readFileSync, readdirSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-const script = new URL('../../scripts/native/google-dev-transport.py', import.meta.url).pathname;
+const script = fileURLToPath(new URL('../../scripts/native/google-dev-transport.py', import.meta.url));
 function withFixture(work) {
   const root = mkdtempSync(join(tmpdir(), 'tanik-google-transport-test-'));
   try { work(root); } finally { rmSync(root, { recursive: true, force: true }); }

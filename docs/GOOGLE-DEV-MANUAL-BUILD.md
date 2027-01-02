@@ -2,6 +2,8 @@
 
 This profile extends `.github/workflows/mobile-qa-build.yml`. The existing `standard-qa` profile remains the default. No push, PR, schedule or production trigger creates a Google development APK. It becomes executable only after the reviewed orchestration is on trusted `main`, the protected Environment has been approved and configured, and the owner manually dispatches the workflow.
 
+Follow the [repository identity contract](REPOSITORY-IDENTITY.md) before dispatch. Signer and graph measurement must agree on the live name and exact current main. Never reuse or relabel a receipt across names.
+
 ## Manual request
 
 In **Actions → TANIK MOBILE BUILD → Run workflow**, select the current trusted `main` orchestration and enter:

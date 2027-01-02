@@ -10,6 +10,7 @@ import { diagnosticChildEnvironment, parseDiagnosticReport, requireDiagnosticDis
 
 const name = 'fixture-preview-only';
 const env = {
+  GITHUB_REPOSITORY_ID: '1475367706', GITHUB_REPOSITORY_OWNER_ID: '271889561', GITHUB_ACTOR_ID: '271889561',
   GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
   GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
   GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
@@ -20,7 +21,7 @@ const env = {
 };
 const metadata = {
   name, id: 123, display_name: 'TK Money PR Preview Only',
-  repository: { full_name: 'im-tnyx/TK-Money' }, owner: { login: 'im-tnyx' },
+  repository: { id: 1475367706, owner: { id: 271889561 }, full_name: 'im-tnyx/TK-Money' }, owner: { login: 'im-tnyx', id: 271889561 },
   state: 'Available',
 };
 const report = Object.fromEntries(REPORT_KEYS.map(k => [k, false]));
@@ -267,7 +268,8 @@ test('workflow is isolated, manual-only, owner/main/first attempt, protected env
   assert.match(preview.concurrency.group, /tk-money-preview-session-control/);
   const job = workflow.jobs.diagnose;
   assert.deepEqual(job.if.split('&&').map(s => s.trim()), [
-    "github.repository == 'im-tnyx/TK-Money'", "github.ref == 'refs/heads/main'",
+    "(github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik')",
+    "github.repository_id == '1475367706'", "github.repository_owner_id == '271889561'", "github.ref == 'refs/heads/main'",
     "github.event_name == 'workflow_dispatch'", "github.actor == 'im-tnyx'",
     "github.triggering_actor == 'im-tnyx'", "github.run_attempt == '1'",
   ]);
@@ -302,18 +304,23 @@ test('workflow queue uses all job authorization predicates and isolates denied r
   const predicates = match[1].split('&&').map(s => s.trim());
   assert.deepEqual(predicates, workflow.jobs.diagnose.if.split('&&').map(s => s.trim()));
   assert.deepEqual(predicates, [
-    "github.repository == 'im-tnyx/TK-Money'", "github.ref == 'refs/heads/main'",
+    "(github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik')",
+    "github.repository_id == '1475367706'", "github.repository_owner_id == '271889561'", "github.ref == 'refs/heads/main'",
     "github.event_name == 'workflow_dispatch'", "github.actor == 'im-tnyx'",
     "github.triggering_actor == 'im-tnyx'", "github.run_attempt == '1'",
   ]);
   assert.equal(workflow.concurrency['cancel-in-progress'], false);
   assert.equal(workflow.concurrency.queue, undefined);
   const context = {
+    repository_id: '1475367706', repository_owner_id: '271889561',
     repository: 'im-tnyx/TK-Money', ref: 'refs/heads/main', event_name: 'workflow_dispatch',
     actor: 'im-tnyx', triggering_actor: 'im-tnyx', run_attempt: '1', run_id: '456',
   };
   const selectGroup = github => {
     const allowed = predicates.every(predicate => {
+      if (predicate === "(github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik')") {
+        return ['im-tnyx/tk-money', 'im-tnyx/tnik'].includes(String(github.repository).toLowerCase());
+      }
       const comparison = predicate.match(/^github\.(\w+) == '([^']+)'$/);
       assert.ok(comparison);
       return String(github[comparison[1]] ?? '').toLowerCase() === comparison[2].toLowerCase();
@@ -321,6 +328,10 @@ test('workflow queue uses all job authorization predicates and isolates denied r
     return allowed ? shared : denied + github.run_id + '-' + github.run_attempt;
   };
   assert.equal(selectGroup(context), shared);
+  assert.equal(selectGroup({ ...context, repository: 'im-tnyx/tnik' }), shared);
+  for (const patch of [{ repository_owner_id: '0' }, { repository_id: undefined }]) {
+    assert.equal(selectGroup({ ...context, ...patch }), denied + context.run_id + '-' + context.run_attempt);
+  }
   for (const patch of [
     { repository: 'foreign/repo' }, { ref: 'refs/heads/other' }, { ref: 'refs/tags/main' },
     { event_name: 'push' }, { actor: 'foreign' }, { triggering_actor: 'foreign' },

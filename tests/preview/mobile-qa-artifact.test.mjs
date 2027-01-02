@@ -71,7 +71,7 @@ test('filesystem staging copies only three files and detects alteration or extra
 });
 
 test('only the success-gated pinned artifact upload receives the three staged paths',()=>{
-  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').split('\n  sign:\n')[0];
+  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').replace(/\r\n/g,'\n').split('\n  sign:\n')[0];
   const upload=workflow.slice(workflow.indexOf('      - name: Upload verified QA artifact'));
   assert.ok(workflow.indexOf('Verify final APK and write provenance')<workflow.indexOf('Stage verified QA artifact'));
   assert.ok(workflow.indexOf('Stage verified QA artifact')<workflow.indexOf('Upload verified QA artifact'));

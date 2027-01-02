@@ -2,7 +2,7 @@
 
 ## Project identity and scope
 
-- Repository: `im-tnyx/TK-Money`; owner: `im-tnyx`.
+- Repository `im-tnyx/TK-Money` belongs to `im-tnyx`. For a future rename, verify the [same repository and owner](../docs/REPOSITORY-IDENTITY.md) and reconcile existing active and archived items before any write. Check the live auto-add filter separately.
 - Delivery Project: [TK Money · Development #3](https://github.com/users/im-tnyx/projects/3), linked to the repository. [Project workflows](https://github.com/users/im-tnyx/projects/3/workflows). Visibility was observed as public on 2026-12-05 at 07:55 UTC; recheck live visibility before relying on that observation.
 - GitHub Projects is delivery metadata, not the Expo Go Projects card or an EAS publishing workflow. It does not authorize finance changes, implementation, merges, deployment, issue closure, credential access or protection bypass.
 - Live GitHub Issues/PRs, exact refs/checks and approved decisions establish facts and authority. Project fields are a synchronized planning view; the task brief records durable evidence and handoff. Never infer permission from an assignee, label, status, check or review alone.

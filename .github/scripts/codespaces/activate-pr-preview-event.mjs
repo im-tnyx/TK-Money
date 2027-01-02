@@ -1,3 +1,4 @@
+import { isActionsRepository, OWNER_ID, matchesRepository } from '../../../scripts/native/repository-identity.mjs';
 // Trusted Actions runner: reserve relay admission and activate detached event controller.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -55,7 +56,7 @@ export function buildFramedActivationInput(program, payloadJson) {
 }
 
 export function validateEventRunnerEnv(env) {
-  if (env.GITHUB_REPOSITORY !== 'im-tnyx/TK-Money' || env.GITHUB_REF !== 'refs/heads/main' ||
+  if (!isActionsRepository(env) || env.GITHUB_ACTOR_ID !== String(OWNER_ID) || env.GITHUB_REF !== 'refs/heads/main' ||
       env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || env.GITHUB_RUN_ATTEMPT !== '1' ||
       env.GITHUB_ACTOR !== 'im-tnyx' || env.TRIGGERING_ACTOR !== 'im-tnyx' ||
       env.PREVIEW_OPERATION !== 'codespaces_live') {
@@ -82,8 +83,8 @@ export const posixQuote = value => `'${String(value).replaceAll("'", "'\\''")}'`
 // Require observed Available state (never Shutdown) before reservation or SSH.
 // This closes the observed-state wake gate; an inherent provider race remains
 // if Stop finishes between the final metadata check and OpenSSH connect.
-export function requireAvailableCodespace(metadata, name, id) {
-  requireDedicatedPreviewCodespace(metadata, name, id);
+export function requireAvailableCodespace(metadata, name, id, repository) {
+  requireDedicatedPreviewCodespace(metadata, name, id, repository);
   if (metadata.state !== 'Available') {
     throw Error('ACTIVE_CODESPACE_NOT_AVAILABLE');
   }
@@ -100,7 +101,7 @@ export async function activatePreviewEvent({
       encoding: 'utf8', timeout: 20_000, maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
       env: ghChildEnv(env),
     }));
-    requireAvailableCodespace(metadata, name, id);
+    requireAvailableCodespace(metadata, name, id, env.GITHUB_REPOSITORY);
     return metadata;
   },
   runSsh = (name, id, framedInput) => runGh('gh', [
@@ -116,7 +117,10 @@ export async function activatePreviewEvent({
 }) {
   validateEventRunnerEnv(env);
   if (!capturedPr || capturedPr.number !== Number(env.PR_NUMBER) ||
-      capturedPr.state !== 'open' || capturedPr.head?.sha !== env.TARGET_SHA ||
+      !matchesRepository(capturedPr.head?.repo, env.GITHUB_REPOSITORY) ||
+      !matchesRepository(capturedPr.base?.repo, env.GITHUB_REPOSITORY) ||
+      capturedPr.user?.id !== OWNER_ID || capturedPr.user.login !== 'im-tnyx' ||
+      capturedPr.base.ref !== 'main' || capturedPr.state !== 'open' || capturedPr.head?.sha !== env.TARGET_SHA ||
       capturedPr.base?.sha !== env.PR_BASE_SHA || !capturedPr.head?.ref) {
     throw Error('ACTIVE_EVENT_PR_MISMATCH');
   }
@@ -124,6 +128,9 @@ export async function activatePreviewEvent({
   const privateKey = await importPrivateEd25519Key(env.RELAY_ADMISSION_PRIVATE_KEY);
   const dispatch = {
     GITHUB_REPOSITORY: env.GITHUB_REPOSITORY,
+    GITHUB_REPOSITORY_ID: env.GITHUB_REPOSITORY_ID,
+    GITHUB_REPOSITORY_OWNER_ID: env.GITHUB_REPOSITORY_OWNER_ID,
+    GITHUB_ACTOR_ID: env.GITHUB_ACTOR_ID,
     GITHUB_REF: env.GITHUB_REF,
     GITHUB_EVENT_NAME: env.GITHUB_EVENT_NAME,
     GITHUB_RUN_ATTEMPT: env.GITHUB_RUN_ATTEMPT,

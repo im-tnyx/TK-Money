@@ -1,3 +1,4 @@
+import { isActionsRepository, OWNER_ID } from '../../../scripts/native/repository-identity.mjs';
 // Trusted main runner. Only fixed, redacted evidence may leave the SSH child.
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -8,7 +9,6 @@ import { REPORT_KEYS, REPORT_PREFIX } from './ssh-context-probe.mjs';
 
 const deny = code => { throw Error(code); };
 const OWNER = 'im-tnyx';
-const REPO = 'im-tnyx/TK-Money';
 const MAX_OUTPUT = 64 * 1024;
 const FIXED_ERRORS = new Set([
   'SSH_DIAGNOSTIC_DISPATCH_DENIED', 'SSH_DIAGNOSTIC_CREDENTIAL_MISSING',
@@ -19,7 +19,7 @@ const FIXED_ERRORS = new Set([
 ]);
 
 export function requireDiagnosticDispatch(env) {
-  if (env.GITHUB_REPOSITORY !== REPO || env.GITHUB_REF !== 'refs/heads/main' ||
+  if (!isActionsRepository(env) || env.GITHUB_ACTOR_ID !== String(OWNER_ID) || env.GITHUB_REF !== 'refs/heads/main' ||
       env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || env.GITHUB_RUN_ATTEMPT !== '1' ||
       env.GITHUB_ACTOR !== OWNER || env.TRIGGERING_ACTOR !== OWNER) {
     deny('SSH_DIAGNOSTIC_DISPATCH_DENIED');
@@ -148,7 +148,7 @@ export async function runDiagnostic(env = process.env, {
     let metadata;
     try {
       metadata = JSON.parse(raw);
-      requireDedicatedPreviewCodespace(metadata, name, id);
+      requireDedicatedPreviewCodespace(metadata, name, id, env.GITHUB_REPOSITORY);
     } catch { deny('SSH_DIAGNOSTIC_IDENTITY_DENIED'); }
     if (metadata.state !== 'Available') deny('SSH_DIAGNOSTIC_NOT_AVAILABLE');
   }

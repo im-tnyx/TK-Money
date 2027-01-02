@@ -35,9 +35,10 @@ const secret = 'd'.repeat(64); // Only a synthetic HMAC fixture.
 const enc = new TextEncoder();
 const a = 'a'.repeat(40), b = 'b'.repeat(40), c = 'c'.repeat(40);
 const branch = 'feat/finance-domain-foundation';
-const repo = { id: REPO_ID, full_name: REPO };
+const repo = { id: REPO_ID, full_name: REPO, owner: { id: 271889561 } };
 const origin = 'http://localhost';
-const dispatch = { GITHUB_REPOSITORY: REPO, GITHUB_REF: 'refs/heads/main',
+const dispatch = { GITHUB_REPOSITORY_ID: '1475367706', GITHUB_REPOSITORY_OWNER_ID: '271889561', GITHUB_ACTOR_ID: '271889561',
+  GITHUB_REPOSITORY: REPO, GITHUB_REF: 'refs/heads/main',
   GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
   GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
   GITHUB_WORKFLOW_REF: REPO + '/.github/workflows/expo-pr-preview.yml@refs/heads/main',
@@ -88,7 +89,7 @@ function event({ head = b, before = a, action = 'synchronize', number = 31 } = {
   const at = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
   return { action, number, repository: repo, before, after: head, pull_request: {
     number, state: action === 'closed' ? 'closed' : 'open', merged: false,
-    user: { login: 'im-tnyx' }, base: { ref: 'main', repo },
+    user: { login: 'im-tnyx', id: 271889561 }, base: { ref: 'main', repo },
     head: { ref: branch, sha: head, repo }, updated_at: at,
     closed_at: action === 'closed' ? at : null,
   } };

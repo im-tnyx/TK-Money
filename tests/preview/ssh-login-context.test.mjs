@@ -18,6 +18,7 @@ const DISARMED = 'ACTIVE_SESSION_DISARMED';
 const ARMED = 'ACTIVE_SESSION_ARMED: running-only authenticated PR metadata observer; no wake capability.';
 const RECOVERED = 'ACTIVE_INTERRUPTED_REFRESH_RECOVERED: verified clean detached checkout after boot change.';
 const env = {
+  GITHUB_REPOSITORY_ID: '1475367706', GITHUB_REPOSITORY_OWNER_ID: '271889561', GITHUB_ACTOR_ID: '271889561',
   GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
   GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
   GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx', PREVIEW_OPERATION: 'codespaces_live',
@@ -27,7 +28,7 @@ const env = {
   TARGET_PR: '22', TARGET_SHA: head, PR_BASE_SHA: base, MERGE_BASE: merge, TARGET_PLATFORM: 'all',
 };
 const metadata = { name, id: 123, display_name: 'TK Money PR Preview Only',
-  owner: { login: 'im-tnyx' }, repository: { full_name: 'im-tnyx/TK-Money' }, state: 'Available' };
+  owner: { login: 'im-tnyx', id: 271889561 }, repository: { id: 1475367706, owner: { id: 271889561 }, full_name: 'im-tnyx/TK-Money' }, state: 'Available' };
 const report = Object.assign(Object.fromEntries(REPORT_KEYS.map(k => [k, false])),
   { linux: true, codespacesContext: true, namePresent: true, nameMatches: true,
     localAuthPresent: true, localAuthFormatMatches: true, workspaceMatches: true,

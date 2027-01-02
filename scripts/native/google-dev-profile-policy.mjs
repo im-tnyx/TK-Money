@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { githubApi } from './select-mobile-qa-source.mjs';
 
 const SHA = /^[0-9a-f]{40}$/;
-const REPO = 'im-tnyx/TK-Money';
+import { isActionsRepository, OWNER_ID } from './repository-identity.mjs';
 export const DEVELOPMENT_CERTIFICATE = Object.freeze({
   sha1: '0b3c39b5bb0f598e83065993618f1fb0df31bdae',
   sha256: 'e55b14e1948afa9f64fb17579c9bee70f6bb51be9bea712acd6ec3e47b695c02',
@@ -33,7 +33,7 @@ export function requireBuildProfile(env, selected, api = githubApi) {
   if (profile !== 'google-backup-dev') throw Error('Unsupported manual build profile.');
   if (env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || env.GITHUB_REF !== 'refs/heads/main' ||
       env.GITHUB_ACTOR !== 'im-tnyx' || env.GITHUB_TRIGGERING_ACTOR !== 'im-tnyx' ||
-      env.GITHUB_RUN_ATTEMPT !== '1' || env.GITHUB_REPOSITORY !== REPO ||
+      env.GITHUB_RUN_ATTEMPT !== '1' || !isActionsRepository(env) || env.GITHUB_ACTOR_ID !== String(OWNER_ID) ||
       selected?.source !== 'main' || selected.platform !== 'android' || selected.mode !== 'build' ||
       selected.signing !== 'ephemeral' || selected.prNumber !== '' ||
       env.QA_EXPECTED_SHA !== selected.head || env.GITHUB_SHA !== selected.head ||

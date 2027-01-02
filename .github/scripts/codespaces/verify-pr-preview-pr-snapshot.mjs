@@ -1,3 +1,4 @@
+import { matchesRepository, OWNER_ID } from '../../../scripts/native/repository-identity.mjs';
 // GitHub compare files are anchored to immutable commit SHAs, not a moving
 // /pulls/{number}/files list. Recheck the PR snapshot after fetching the diff.
 import { readFileSync } from 'node:fs';
@@ -19,8 +20,9 @@ export function requireImmutablePRChangedPaths(captured, compare, current, headS
       captured.changed_files !== current.changed_files ||
       captured.user?.login !== 'im-tnyx' || current.user?.login !== 'im-tnyx' ||
       captured.base?.ref !== 'main' || current.base?.ref !== 'main' ||
-      captured.head?.repo?.full_name !== 'im-tnyx/TK-Money' ||
-      current.head?.repo?.full_name !== 'im-tnyx/TK-Money') {
+      ![captured, current].every(pr => pr.user.id === OWNER_ID &&
+        matchesRepository(pr.head?.repo, captured.base.repo?.full_name) &&
+        matchesRepository(pr.base?.repo, captured.base.repo?.full_name))) {
     throw new Error('PR changed after immutable head selection or is not eligible.');
   }
 

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { authorizePreview, selectOwnerPreview } from '../../.github/scripts/codespaces/authorize-codespaces-preview.mjs';
@@ -79,7 +79,10 @@ test('CLI distinguishes label-free approval and safe API failure in job outputs'
     const eventFile = join(dir, 'event.json');
     const output = join(dir, 'output');
     const script = fileURLToPath(new URL('../../.github/scripts/codespaces/authorize-codespaces-preview.mjs', import.meta.url));
-    writeFileSync(join(dir, 'gh'), `#!${process.execPath}
+    // Windows does not launch a shebang. The first gh argument, "api", is the local Node script.
+    const windows = process.platform === 'win32';
+    if (windows) copyFileSync(process.execPath, join(dir, 'gh.exe'), constants.COPYFILE_EXCL);
+    writeFileSync(join(dir, windows ? 'api' : 'gh'), `#!${process.execPath}
 const path = process.argv.at(-1).replace('repos/im-tnyx/TK-Money/', '');
 const responses = JSON.parse(process.env.TEST_RESPONSES);
 if (!Object.hasOwn(responses, path)) process.exit(1);
@@ -91,9 +94,10 @@ process.stdout.write(JSON.stringify(process.argv.includes('--slurp') ? [value] :
       if (outcome !== 'error') f.responses['pulls/97'] = f.pr;
       writeFileSync(eventFile, JSON.stringify(f.event));
       writeFileSync(output, '');
-      const result = spawnSync(process.execPath, [script], { env: {
-        PATH: dir + delimiter + process.env.PATH,
+      const result = spawnSync(process.execPath, [script], { cwd: dir, env: {
+        PATH: '.',
         GITHUB_EVENT_PATH: eventFile, GITHUB_OUTPUT: output,
+        GITHUB_REPOSITORY: repo.full_name, GITHUB_REPOSITORY_ID: '1475367706', GITHUB_REPOSITORY_OWNER_ID: '271889561', GITHUB_ACTOR_ID: '271889561',
         GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx', GITHUB_REF: 'refs/heads/main', GITHUB_RUN_ATTEMPT: '1',
         TEST_RESPONSES: JSON.stringify(f.responses),
       } });

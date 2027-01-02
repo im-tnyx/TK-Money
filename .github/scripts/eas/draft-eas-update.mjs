@@ -1,3 +1,4 @@
+import { matchesRepository, OWNER_ID } from '../../../scripts/native/repository-identity.mjs';
 import expoProject from '../../../config/expo-project.cjs';
 const { resolveExpoProject } = expoProject;
 import { spawnSync } from 'node:child_process';
@@ -17,7 +18,7 @@ export function requireDraftSnapshot(pr, number, repo, head, base) {
   draftBranch(number);
   if (!sha.test(head) || !sha.test(base) || String(pr?.number) !== number ||
       pr.state !== 'open' || pr.draft !== true || pr.user?.login !== 'im-tnyx' ||
-      pr.head?.repo?.full_name !== repo || pr.base?.repo?.full_name !== repo ||
+      pr.user.id !== OWNER_ID || !matchesRepository(pr.head?.repo, repo) || !matchesRepository(pr.base?.repo, repo) ||
       pr.head.ref === 'main' || pr.base.ref !== 'main' ||
       pr.head.sha !== head || pr.base.sha !== base) {
     throw Error('Draft PR eligibility or immutable head/base changed before publishing.');

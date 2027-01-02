@@ -1,5 +1,7 @@
 # Tanik preview from Codespaces
 
+Check [repository identity](REPOSITORY-IDENTITY.md) before any operation. After an owner rename, require verified canonical origins, unchanged preview-only label and matching deployed relay policy. Never switch a workspace automatically. Preserve the existing Expo account, project, channels and main-only publication scope.
+
 This setup builds on TK-Money foundation PR #3. The app is **Tanik**, linked to the existing owner-provided Expo project `@tnyx-23/tanik`, ID `2c9820da-ab05-4bd0-9cf5-f6c646667cc5`. The owner corrected the previously recorded UUID on 2026-11-29. The public identifiers are recorded in `config/expo-project.json`; no new Expo project is created. The GitHub repository remains `im-tnyx/TK-Money`.
 
 ## Folder layout

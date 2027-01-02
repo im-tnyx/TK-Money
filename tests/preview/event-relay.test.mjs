@@ -25,11 +25,11 @@ async function ticket(overrides = {}, signingKey = privateKey) {
   const signature = await webcrypto.subtle.sign('Ed25519', signingKey, enc.encode(text));
   return 'Bearer ' + text + '.' + base64url(new Uint8Array(signature));
 }
-const repository = { id: REPO_ID, full_name: REPO };
+const repository = { id: REPO_ID, full_name: REPO, owner: { id: 271889561 } };
 function event({ head = b, before = a, action = 'synchronize', number = 31, ...rest } = {}) {
   return { action, number, repository, before, after: head, pull_request: {
     number, state: action === 'closed' ? 'closed' : 'open', merged: false,
-    user: { login: 'im-tnyx' }, base: { ref: 'main', repo: repository },
+    user: { login: 'im-tnyx', id: 271889561 }, base: { ref: 'main', repo: repository },
     head: { ref: claims.branch, sha: head, repo: repository },
     updated_at: new Date(now).toISOString().replace('.000',''),
     closed_at: action === 'closed' ? new Date(now).toISOString().replace('.000','') : null,
@@ -76,7 +76,8 @@ function fixture(existing = new Map(), sockets = []) {
 }
 
 
-const dispatch = { GITHUB_REPOSITORY: REPO, GITHUB_REF: 'refs/heads/main',
+const dispatch = { GITHUB_REPOSITORY_ID: '1475367706', GITHUB_REPOSITORY_OWNER_ID: '271889561', GITHUB_ACTOR_ID: '271889561',
+  GITHUB_REPOSITORY: REPO, GITHUB_REF: 'refs/heads/main',
   GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
   GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
   GITHUB_WORKFLOW_REF: REPO + '/.github/workflows/expo-pr-preview.yml@refs/heads/main',

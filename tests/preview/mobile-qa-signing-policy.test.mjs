@@ -116,8 +116,20 @@ test('upgrade requires same package and expected cert with increasing version',(
   assert.throws(()=>requireUpgradeCandidate(installed,candidate,'false'));
 });
 test('B1 keeps protected credentials out of the existing build workflow',()=>{
-  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').split('\n  sign:\n')[0];
+  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').replace(/\r\n/g,'\n').split('\n  sign:\n')[0];
   const policy=readFileSync(new URL('../../scripts/native/mobile-qa-signing-policy.mjs',import.meta.url),'utf8');
   assert.doesNotMatch(workflow,/MOBILE_SIGNING_ENABLED|ANDROID_KEYSTORE_BASE64|environment:\s*mobile-signing|mobile-qa-signing-policy/);
   assert.doesNotMatch(policy,/process\.env|node:child_process|node:fs|fetch\(/);
+});
+
+test('signer rejects cross-name receipts even for identical run IDs, content digests and HEADs', () => {
+  const x = handoff();
+  x.c.repository = 'im-tnyx/tnik';
+  assert.throws(() => requireSigningAdmission(x.c, runtime(), main()));
+  assert.equal(requireSigningAdmission(x.c, { ...runtime(), GITHUB_REPOSITORY: x.c.repository }, main()), true);
+  assert.throws(() => validate(x));
+  x.info.repository = x.c.repository;
+  assert.doesNotThrow(() => validate(x));
+  x.artifact.workflow_run.head_repository_id = 1;
+  assert.throws(() => validate(x));
 });

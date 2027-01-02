@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -6,15 +7,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-const script = new URL('../../scripts/native/release-graph-attestation.py', import.meta.url).pathname;
+const script = fileURLToPath(new URL('../../scripts/native/release-graph-attestation.py', import.meta.url));
 const workflow = readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml', import.meta.url), 'utf8');
 const head = 'a'.repeat(40), tree = 'b'.repeat(40), lock = 'c'.repeat(64), main = head, artifact = 'e'.repeat(64);
 const expected = ['--head', head, '--tree', tree, '--lock', lock, '--artifact', artifact, '--orchestration', main,
   '--run', '12345', '--attempt', '1', '--toolchain', 'node24.22.3-npm11.19.1-jdk21-android37-gradle9.4.1',
   '--context', 'google-backup-dev:android:build:main:ephemeral'];
 const clean = 'releaseRuntimeClasspath - Runtime classpath of compilation release.\n+--- project :expo\nBUILD SUCCESSFUL in 7s\n';
-const python = (...args) => spawnSync('python3', ['-B', script, ...args], { encoding: 'utf8', timeout: 5000 });
-const launcherPath = new URL('../../scripts/native/run-isolated-google-release-attestation.sh', import.meta.url).pathname;
+const python = (...args) => spawnSync('python3', ['-B', script, ...args], { encoding: 'utf8', timeout: 5000,
+  env: { ...process.env, GITHUB_REPOSITORY: 'im-tnyx/TK-Money',
+    GITHUB_REPOSITORY_ID: '1475367706', GITHUB_REPOSITORY_OWNER_ID: '271889561' } });
+const launcherPath = fileURLToPath(new URL('../../scripts/native/run-isolated-google-release-attestation.sh', import.meta.url));
 
 function create(graph = clean) {
   const dir = mkdtempSync(join(tmpdir(), 'tanik-attest-'));
@@ -22,7 +25,7 @@ function create(graph = clean) {
   writeFileSync(graphPath, graph);
   const made = python('create', '--graph', graphPath, '--output', output, ...expected);
   const fields = Object.fromEntries((made.status === 0 ? readFileSync(output, 'utf8') : '')
-    .trim().split('\n').filter(Boolean).map(line => line.split(/=(.*)/s).slice(0, 2)));
+    .trim().split(/\r?\n/).filter(Boolean).map(line => line.split(/=(.*)/s).slice(0, 2)));
   return { dir, made, fields, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
