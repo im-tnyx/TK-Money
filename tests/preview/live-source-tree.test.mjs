@@ -132,10 +132,21 @@ test('actual file CLI and trusted workflow-generated SSH stdin scope both valida
       assert.ok(pack);
       const scratch = mkdtempSync(join(tmpdir(), 'tk-source-stream-'));
       try {
-        execFileSync('bash', ['-c', pack.run], {
-          cwd: fileURLToPath(repoRoot), env: { ...process.env, RUNNER_TEMP: scratch },
+        // Only the local pack step needs this fixture. Never inherit runner credentials.
+        const packLocally = identity => execFileSync('bash', ['-c', pack.run], {
+          cwd: fileURLToPath(repoRoot),
+          env: {
+            PATH: process.env.PATH, RUNNER_TEMP: scratch,
+            EXPO_OWNER: 'fixture', EXPO_SLUG: 'preview', EAS_PROJECT_ID: '00000000-0000-4000-8000-000000000000',
+            ...identity,
+          },
           timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'],
         });
+        assert.throws(() => packLocally({}), /Unexpected GitHub repository identity/);
+        for (const name of ['im-tnyx/TK-Money', 'im-tnyx/tnik']) {
+          packLocally({ GITHUB_REPOSITORY: name, GITHUB_REPOSITORY_ID: '1475367706',
+            GITHUB_REPOSITORY_OWNER_ID: '271889561' });
+        }
         const generated = readFileSync(join(scratch, 'trusted-metro-sync.sh'), 'utf8');
         const start = generated.indexOf('run_trusted_source_scope() {');
         const end = generated.indexOf('\nTRUSTED_SOURCE_SCOPE\n}', start);

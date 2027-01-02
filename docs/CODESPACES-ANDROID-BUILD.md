@@ -2,13 +2,16 @@
 
 For an ordinary installable QA build, use the [standard QA guide](MOBILE-QA-BUILD.md). The Codespace tasks here prepare and verify an **unsigned**, Metro-dependent Google development APK. They never generate a persistent key, install an APK, publish an artifact or start Backup. The [protected Google workflow](GOOGLE-DEV-MANUAL-BUILD.md) accepts only its own hosted input. It cannot consume a Codespace file.
 
+Read the [repository identity checks](REPOSITORY-IDENTITY.md) first. Run the example only from the independently reviewed orchestration checkout. A missing public response or stale image stops the build.
+
 ## Before starting
 
 1. Obtain approval for billable compute. Check available machine sizes, storage, spending limit and stop timeout. For first acceptance prefer 8 vCPUs, 32 GB RAM and 64 GB storage if available. The script checks for at least 10,000,000,000 free bytes before a build. Allow additional room for SDK packages, fresh caches, source and intermediate APKs.
 2. After delivery, create or rebuild **from reviewed main**. Record the live 40-character commit and its tree. Compare the independent approved values with the following output in a clean checkout. If main moves, repeat review and rebuild the image if its inputs changed.
 
    ```sh
-   git ls-remote --refs https://github.com/im-tnyx/TK-Money.git refs/heads/main
+   repository=$(node --input-type=module -e "import { publicRepository } from './scripts/native/repository-identity.mjs'; process.stdout.write((await publicRepository()).full_name)") || exit 1
+   git -c http.followRedirects=false ls-remote --refs "https://github.com/$repository.git" refs/heads/main
    git rev-parse HEAD 'HEAD^{tree}'
    git status --porcelain=v1 --untracked-files=all
    ```

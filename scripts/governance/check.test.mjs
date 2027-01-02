@@ -15,7 +15,12 @@ function put(path, content) {
   const file = join(dir, path);
   mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, content);
 }
-function commit(message) { run('add', '.'); run('commit', '-qm', message); return run('rev-parse', 'HEAD'); }
+function commit(message, executable) {
+  run('add', '.');
+  if (executable) run('update-index', '--chmod=+x', '--', executable);
+  run('commit', '-qm', message);
+  return run('rev-parse', 'HEAD');
+}
 const codes = report => report.issues.map(x => x.code);
 const mutated = fn => { const s = structuredClone(baseSnapshot); fn(s); return checkSnapshot(git, s); };
 const finding = (fn, code) => assert.ok(codes(mutated(fn)).includes(code), `expected ${code}`);
@@ -112,8 +117,19 @@ before(() => {
   put('src/[id].ts', '// fixture\n');
   put('src/a/item.txt', 'a0\n'); put('src/ab/item.txt', 'ab0\n');
   put('package-lock.json', '{}\n');
-  symlinkSync('/outside-repository', join(dir, 'docs', 'symbolic.md'));
+  // The checker consumes Git objects. A Windows runner can store the exact
+  // symlink blob in this disposable index without host symlink privileges.
+  if (process.platform === 'win32') {
+    run('config', 'core.symlinks', 'false');
+    put('docs/symbolic.md', '/outside-repository');
+    const blob = run('hash-object', '-w', '--no-filters', 'docs/symbolic.md');
+    run('update-index', '--add', '--cacheinfo', '120000', blob, 'docs/symbolic.md');
+  } else {
+    symlinkSync('/outside-repository', join(dir, 'docs', 'symbolic.md'));
+  }
   main = commit('fixture base');
+  assert.match(run('ls-tree', main, '--', 'docs/symbolic.md'), /^120000 blob /);
+  assert.equal(run('show', main + ':docs/symbolic.md'), '/outside-repository');
   run('update-ref', 'refs/remotes/origin/main', main);
   run('switch', '-qc', 'slice-a'); put('.ai/tasks/a.md', '# Task A\nCheckpoint A\n'); headA = commit('fixture a');
   run('update-ref', 'refs/remotes/origin/slice-a', headA);
@@ -181,9 +197,9 @@ test('writer scope must include its brief and cannot target main', () => {
   finding(s => { s.assignments[0].branch = 'main'; }, 'INVALID_WRITE_SCOPE');
 });
 // Candidate commits exist only in this disposable repository. Restore the tracking ref after each check.
-function candidate(parent, edit) {
+function candidate(parent, edit, executable) {
   run('switch', '-q', '--detach', parent);
-  try { edit(); return commit('synthetic scope candidate'); }
+  try { edit(); return commit('synthetic scope candidate', executable); }
   finally { run('switch', '-q', 'main'); }
 }
 function inspectCandidate(head, edit = () => {}) {
@@ -202,17 +218,43 @@ test('actual net committed additions and component-prefix escapes are detected',
   assert.deepEqual(pathsFor(r, 'OUTSIDE_ASSIGNMENT_SCOPE'), ['outside.txt', 'src/ab/escape.txt']);
 });
 test('actual deletion, mode change and both rename endpoints are checked', () => {
-  const h = candidate(headA, () => { renameSync(join(dir, 'src/a/item.txt'), join(dir, 'src/a/renamed.txt')); rmSync(join(dir, 'src/ab/item.txt')); chmodSync(join(dir, 'src/[id].ts'), 0o755); });
+  const h = candidate(headA, () => {
+    renameSync(join(dir, 'src/a/item.txt'), join(dir, 'src/a/renamed.txt'));
+    rmSync(join(dir, 'src/ab/item.txt'));
+    if (process.platform !== 'win32') chmodSync(join(dir, 'src/[id].ts'), 0o755);
+  }, process.platform === 'win32' ? 'src/[id].ts' : undefined);
+  assert.equal(git.tree(h).get('src/[id].ts').mode, '100755');
   const r = inspectCandidate(h, (s, a) => { a.allowedPaths = ['src/a/renamed.txt', a.brief]; });
   assert.deepEqual(pathsFor(r, 'OUTSIDE_ASSIGNMENT_SCOPE'), ['src/[id].ts', 'src/a/item.txt', 'src/ab/item.txt']);
   assert.deepEqual(git.changedPaths(main, h).sort(), ['.ai/tasks/a.md', 'src/[id].ts', 'src/a/item.txt', 'src/a/renamed.txt', 'src/ab/item.txt']);
 });
+// Materialize the exact invalid Git name without asking Win32 to create an
+// illegal filename. Leave every other entry in the disposable parent intact.
+function windowsPathCandidate(name) {
+  const input = (args, bytes) => execFileSync('git', args, { cwd: dir, input: bytes, encoding: 'utf8' }).trim();
+  const blob = input(['hash-object', '-w', '--stdin'], 'x');
+  const tree = (path, replace, entry) => {
+    const rows = run('ls-tree', '-z', headA + ':' + path).split('\0').filter(Boolean)
+      .filter(row => !replace || !row.endsWith('\t' + replace)).map(row => Buffer.from(row + '\0'));
+    return input(['mktree', '-z'], Buffer.concat([...rows, entry, Buffer.from([0])]));
+  };
+  const sub = tree('src/a', null, Buffer.concat([Buffer.from('100644 blob ' + blob + '\t'), name]));
+  const src = tree('src', 'a', Buffer.from('040000 tree ' + sub + '\ta'));
+  const root = tree('', 'src', Buffer.from('040000 tree ' + src + '\tsrc'));
+  const h = run('commit-tree', root, '-p', headA, '-m', 'synthetic path fixture');
+  const changed = execFileSync('git', ['diff', '--name-only', '-z', headA, h], { cwd: dir });
+  assert.deepEqual(changed, Buffer.concat([Buffer.from('src/a/'), name, Buffer.from([0])]));
+  return h;
+}
+
 test('invalid changed path is rejected even under an allowed directory', () => {
-  const h = candidate(headA, () => put('src/a/line\nbreak.txt', 'x'));
+  const h = process.platform === 'win32' ? windowsPathCandidate(Buffer.from('line\nbreak.txt')) :
+    candidate(headA, () => put('src/a/line\nbreak.txt', 'x'));
   assert.ok(codes(inspectCandidate(h)).includes('INVALID_CHANGED_PATH'));
 });
 test('non-UTF8 Git paths fail closed rather than matching replacement characters', () => {
-  const h = candidate(headA, () => writeFileSync(Buffer.concat([Buffer.from(join(dir, 'src/a') + '/'), Buffer.from([0xff])]), 'x'));
+  const h = process.platform === 'win32' ? windowsPathCandidate(Buffer.from([0xff])) :
+    candidate(headA, () => writeFileSync(Buffer.concat([Buffer.from(join(dir, 'src/a') + '/'), Buffer.from([0xff])]), 'x'));
   assert.ok(codes(inspectCandidate(h)).includes('DIFF_EVIDENCE_UNAVAILABLE'));
 });
 test('unavailable diff evidence fails closed', () => {
@@ -925,4 +967,23 @@ test('IR45-06 retains encoded delimiter identity and valid Markdown syntax', () 
     marker + '[x](<../../core/a%29b.md?q=1#part> "title")');
   assert.equal(placeTaskTemplate(marker + '[x](../core/a%2529b.md)', destination),
     marker + '[x](../../core/a%2529b.md)');
+});
+
+test('Project receipt migration keeps legacy evidence, rejects mixed names and duplicate resources', () => {
+  const legacy = projectRecord();
+  const renamed = projectRecord();
+  renamed.taskId = 'task-b';
+  const key = 'https://github.com/im-tnyx/tnik/pull/45';
+  renamed.resource = { kind: 'pr', key, repositoryId: 1475367706, ownerId: 271889561 };
+  renamed.discovery.matches[0].resourceKey = key;
+  renamed.lifecycle.technicalReview = key + '#discussion_r7';
+  assert.deepEqual(checkProjectReconciliations([legacy]), []);
+  assert.deepEqual(checkProjectReconciliations([renamed]), []);
+  assert.ok(checkProjectReconciliations([legacy, renamed]).some(x => x.code === 'DUPLICATE_PROJECT_RECORD'));
+  for (const override of [{ ownerId: undefined }, { repositoryId: '1475367706' }, { ownerId: 0 },
+    { repositoryId: 1 }, { key: key.replace('/tnik/', '/other/') }]) {
+    assert.ok(checkProjectReconciliations([{ ...renamed, resource: { ...renamed.resource, ...override } }]).length);
+  }
+  renamed.lifecycle.technicalReview = legacy.resource.key;
+  assert.ok(checkProjectReconciliations([renamed]).some(x => x.code === 'UNSAFE_PUBLIC_RECEIPT'));
 });

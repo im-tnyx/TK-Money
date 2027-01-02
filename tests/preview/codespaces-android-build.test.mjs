@@ -37,7 +37,10 @@ test('only the exact advertised main and a full approved tree enter Android sour
     [head,tree,ref.replace(head,tree)],[head,tree.slice(2),ref],[head.toUpperCase(),tree,ref]])
     assert.throws(()=>admitMain(...args));
   const source=read('scripts/codespaces/android-main.mjs');
-  assert.match(source,/prepareWorkspace\(env, undefined, current\)/);
+  assert.match(source,/prepareWorkspace\(env, undefined, current, identity\)/);
+  assert.match(source,/const identity = await publicRepository\(\)/);
+  assert.match(source,/identity\.full_name !== process\.argv\[3\]/);
+  assert.match(source,/http\.followRedirects=false/);
   assert.match(source,/HEAD\^\{tree\}/);
   assert.match(source,/readFileSync\(join\(root,path\)\)\.equals/);
 });

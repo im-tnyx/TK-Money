@@ -3,7 +3,7 @@ const { resolveExpoProject } = expoProject;
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { requireProject } from '../../.github/scripts/eas/select-eas-preview.mjs';
@@ -50,7 +50,7 @@ export function verifyCardLaunch(branches, branch, platform, sdkVersion, head) {
   });
 }
 
-export function publishPreview({ platform = 'all', check = false, inputDir, expectedHead } = {}, {
+export function publishPreview({ platform = 'all', check = false, inputDir, expectedHead, cliRoot } = {}, {
   execute = execFileSync, spawn = spawnSync, cliExists = existsSync, freshBranch,
   verifySource = verifyMainSource,
 } = {}) {
@@ -77,8 +77,19 @@ export function publishPreview({ platform = 'all', check = false, inputDir, expe
   console.log(`Expo Go ${platform} preview: @${config.owner}/${config.slug}, SDK ${config.sdkVersion}, branch expo-go-preview family.`);
   if (check) return { sdkVersion: config.sdkVersion, platform };
   if (inputDir) requirePreparedCard(inputDir, head, config.sdkVersion);
-  const eas = join(root, '.github/preview-eas-cli/node_modules/.bin/eas');
-  if (!cliExists(eas)) throw Error('Install the pinned CLI first: npm ci --prefix .github/preview-eas-cli');
+  let easRoot = join(root, '.github/preview-eas-cli');
+  if (cliRoot !== undefined) {
+    if (typeof cliRoot !== 'string' || !cliRoot || !isAbsolute(cliRoot) || /[\0\r\n]/.test(cliRoot)) {
+      throw Error('Verified EAS CLI root must be an absolute path.');
+    }
+    easRoot = cliRoot;
+  }
+  const eas = join(easRoot, 'node_modules/.bin/eas');
+  if (!cliExists(eas)) {
+    throw Error(cliRoot !== undefined
+      ? 'Verified EAS CLI binary is missing from the isolated install root.'
+      : 'Install the pinned CLI first: npm ci --prefix .github/preview-eas-cli');
+  }
   const list = () => {
     try {
       return JSON.parse(execute(eas, ['branch:list', '--limit', '2', '--json', '--non-interactive'],

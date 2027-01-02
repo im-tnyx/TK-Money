@@ -1,3 +1,4 @@
+import { actionsRepository, isRepositoryName } from './repository-identity.mjs';
 import { validateAcceptance, acceptanceContext } from './qa-acceptance-scope.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { execFileSync } from 'node:child_process';
@@ -28,7 +29,7 @@ const FIXED=QA_BUILD_TOOLCHAIN;
 function isString(v,re){return typeof v==='string'&&re.test(v);}
 
 export function validateContext(c){
-  if(c?.repository!=='im-tnyx/TK-Money'||c.platform!=='android'||c.mode!=='build'||!isString(c.sourceSha,SHA)||!isString(c.baseSha,SHA)||!isString(c.orchestrationSha,SHA)||
+  if(!isRepositoryName(c?.repository)||c.platform!=='android'||c.mode!=='build'||!isString(c.sourceSha,SHA)||!isString(c.baseSha,SHA)||!isString(c.orchestrationSha,SHA)||
     !isString(c.runId,NUM)||!isString(c.runNumber,NUM)||c.attempt!=='1'||!isString(c.manifestDigest,DIGEST)||!isString(c.lockDigest,DIGEST)||
     !((c.source==='main'&&c.prNumber===''&&c.sourceSha===c.baseSha&&c.orchestrationSha===c.baseSha)||
       (c.source==='pr'&&isString(c.prNumber,NUM)&&c.sourceSha!==c.baseSha&&c.orchestrationSha===c.baseSha)||
@@ -163,6 +164,8 @@ export function stageMobileQa({workspace,stage,runnerTemp,orchestration,context,
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   process.umask(0o077);
   const [workspace,stage,runnerTemp,orchestration,repository,source,platform,mode,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest,role='ephemeral']=process.argv.slice(2);
-  try{stageMobileQa({workspace,stage,runnerTemp,orchestration,role,context:{repository,source,platform,mode,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest}});}
+  try{
+    if(actionsRepository(process.env)!==repository)throw Error('Repository changed after source admission.');
+    stageMobileQa({workspace,stage,runnerTemp,orchestration,role,context:{repository,source,platform,mode,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest}});}
   catch(error){console.error('QA artifact staging stopped: '+error.message);process.exitCode=1;}
 }

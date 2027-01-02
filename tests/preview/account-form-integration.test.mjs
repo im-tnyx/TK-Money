@@ -85,7 +85,7 @@ test('all six account forms share one leading column, caption inset and display 
 });
 
 test('specified Material Symbols use local SVG outlines and token sizes', () => {
-  const icons = read('src/shared/ui/material-symbol.tsx');
+  const icons = read('src/shared/ui/material-symbol.tsx').replace(/\r\n/g, '\n');
   const fields = read('src/features/accounts/account-form-fields.tsx');
   const credit = read('src/features/accounts/credit-card-fields.tsx');
   const calendar = read('src/features/accounts/calendar-date-choices.tsx');
@@ -508,7 +508,7 @@ test('compact account gutters, calculated Card spacing and investment tenure uni
 });
 
 test('icon policy preserves weight-200 linked payment modes and weight-300 account fields', () => {
-  const icons = read('src/shared/ui/material-symbol.tsx');
+  const icons = read('src/shared/ui/material-symbol.tsx').replace(/\r\n/g, '\n');
   const more = read('src/features/settings/more-screen.tsx');
   const bank = read('src/features/accounts/bank-payment-modes.tsx');
   const tabs = read('src/shared/ui/bottom-navigation.tsx');

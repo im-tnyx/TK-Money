@@ -5,6 +5,7 @@ import base64
 import binascii
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
@@ -15,7 +16,7 @@ PROHIBITED = (
     'com.google.android.gms:play-services-auth',
 )
 POLICY = 'trusted-main-release-v1'
-REPOSITORY = 'im-tnyx/TK-Money'
+REPOSITORIES = ('im-tnyx/TK-Money', 'im-tnyx/tnik')
 WORKFLOW = '.github/workflows/mobile-qa-build.yml'
 KEYS = {'verified', 'policy', 'repository', 'workflow', 'head', 'tree', 'lock', 'artifact',
         'orchestration', 'run', 'attempt', 'toolchain', 'context', 'graphSha256'}
@@ -26,6 +27,13 @@ HEX64 = re.compile(r'[0-9a-f]{64}\Z')
 def require(condition):
     if not condition:
         raise ValueError('Release graph attestation rejected')
+
+
+def actions_repository():
+    name = os.environ.get('GITHUB_REPOSITORY')
+    require(name in REPOSITORIES and os.environ.get('GITHUB_REPOSITORY_ID') == '1475367706'
+            and os.environ.get('GITHUB_REPOSITORY_OWNER_ID') == '271889561')
+    return name
 
 
 def validate_graph(graph):
@@ -46,7 +54,7 @@ def receipt(graph, head, tree, lock, artifact, orchestration, run, attempt, tool
     require(toolchain == 'node24.22.3-npm11.19.1-jdk21-android37-gradle9.4.1')
     require(context == 'google-backup-dev:android:build:main:ephemeral')
     validate_graph(graph.decode('utf-8', 'strict'))
-    return dict(verified=True, policy=POLICY, repository=REPOSITORY, workflow=WORKFLOW,
+    return dict(verified=True, policy=POLICY, repository=actions_repository(), workflow=WORKFLOW,
                 head=head, tree=tree, lock=lock, artifact=artifact, orchestration=orchestration,
                 run=run, attempt=attempt, toolchain=toolchain, context=context,
                 graphSha256=hashlib.sha256(graph).hexdigest())
@@ -71,7 +79,7 @@ def verify(encoded, digest, expected):
     require(hashlib.sha256(raw).hexdigest() == digest and len(raw) < 4096)
     report = json.loads(raw, object_pairs_hook=unique_object)
     require(type(report) is dict and set(report) == KEYS and report['verified'] is True)
-    require(report['policy'] == POLICY and report['repository'] == REPOSITORY and report['workflow'] == WORKFLOW)
+    require(report['policy'] == POLICY and report['repository'] == actions_repository() and report['workflow'] == WORKFLOW)
     require(HEX64.fullmatch(report['graphSha256']) and HEX64.fullmatch(report['lock']) and
             HEX64.fullmatch(report['artifact']) and HEX40.fullmatch(report['head']) and
             HEX40.fullmatch(report['tree']) and re.fullmatch(r'[1-9][0-9]*', report['run']))

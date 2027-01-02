@@ -69,7 +69,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$GITHUB_REPOSITORY" = 'im-tnyx/TK-Money'
+          [[ "$GITHUB_REPOSITORY" == 'im-tnyx/TK-Money' || "$GITHUB_REPOSITORY" == 'im-tnyx/tnik' ]]
           test "$GITHUB_REPOSITORY_ID" = '1475367706'
           test "$GITHUB_REPOSITORY_OWNER_ID" = '271889561'
           test "$GITHUB_REF" = 'refs/heads/main'
@@ -281,6 +281,8 @@ jobs:
           home="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-verify-home.XXXXXXXX")"
           env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C.UTF-8 \
             JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
+            GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_REPOSITORY_ID="$GITHUB_REPOSITORY_ID" \
+            GITHUB_REPOSITORY_OWNER_ID="$GITHUB_REPOSITORY_OWNER_ID" \
             node "$GITHUB_WORKSPACE/scripts/native/verify-mobile-qa-apk.mjs" \
               "$QA_WORKSPACE" "$RUNNER_TEMP" "$GITHUB_WORKSPACE" "$GITHUB_REPOSITORY" \
               "$ADMITTED_SOURCE" "$ADMITTED_PLATFORM" "$ADMITTED_MODE" "$SOURCE_SHA" "$ADMITTED_BASE" "$GITHUB_SHA" \
@@ -322,6 +324,8 @@ jobs:
           home="$(mktemp -d "$RUNNER_TEMP/tanik-mobile-qa-stage-home.XXXXXXXX")"
           env -i PATH="$PATH" HOME="$home" TMPDIR="$home" LANG=C.UTF-8 \
             JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$ANDROID_HOME" ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" \
+            GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_REPOSITORY_ID="$GITHUB_REPOSITORY_ID" \
+            GITHUB_REPOSITORY_OWNER_ID="$GITHUB_REPOSITORY_OWNER_ID" \
             node "$GITHUB_WORKSPACE/scripts/native/stage-mobile-qa-artifact.mjs" \
               "$QA_WORKSPACE" "$stage" "$RUNNER_TEMP" "$GITHUB_WORKSPACE" "$GITHUB_REPOSITORY" \
               "$ADMITTED_SOURCE" "$ADMITTED_PLATFORM" "$ADMITTED_MODE" "$SOURCE_SHA" "$ADMITTED_BASE" "$GITHUB_SHA" \
@@ -356,7 +360,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
-          test "$ARTIFACT_URL" = "https://github.com/im-tnyx/TK-Money/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT_ID"
+          test "$ARTIFACT_URL" = "https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT_ID"
           [[ "$ARTIFACT_DIGEST" =~ ^(sha256:)?[a-f0-9]{64}$ ]]
           {
             if [ "$SIGNING_ROUTE" = ephemeral ]; then
@@ -416,6 +420,7 @@ jobs:
           test "$GITHUB_ACTOR_ID" = 271889561
           test "$GITHUB_TRIGGERING_ACTOR" = im-tnyx
           test "$GITHUB_RUN_ATTEMPT" = 1
+          [[ "$GITHUB_REPOSITORY" == 'im-tnyx/TK-Money' || "$GITHUB_REPOSITORY" == 'im-tnyx/tnik' ]]
           test "$GITHUB_REPOSITORY_ID" = 1475367706
           test "$GITHUB_REPOSITORY_OWNER_ID" = 271889561
       - name: Checkout exact trusted signing code only
@@ -493,7 +498,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
-          test "$ARTIFACT_URL" = "https://github.com/im-tnyx/TK-Money/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT_ID"
+          test "$ARTIFACT_URL" = "https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT_ID"
           [[ "$ARTIFACT_DIGEST" =~ ^(sha256:)?[a-f0-9]{64}$ ]]
           {
             printf '\n## Tanik Android persistent test build\n\n'
@@ -690,6 +695,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$TANIK_DEV_SIGNING_ENABLED" = true
+          [[ "$GITHUB_REPOSITORY" == 'im-tnyx/TK-Money' || "$GITHUB_REPOSITORY" == 'im-tnyx/tnik' ]]
+          test "$GITHUB_REPOSITORY_ID" = '1475367706'
+          test "$GITHUB_REPOSITORY_OWNER_ID" = '271889561'
+          test "$GITHUB_ACTOR_ID" = '271889561'
           test "$GITHUB_EVENT_NAME" = workflow_dispatch
           test "$GITHUB_REF" = refs/heads/main
           test "$GITHUB_ACTOR" = im-tnyx
@@ -803,7 +812,7 @@ jobs:
       - name: Confirm live main after inspection and before dedicated signing
         run: |
           set -euo pipefail
-          current=$(GIT_TERMINAL_PROMPT=0 git -c credential.helper= ls-remote --exit-code --refs https://github.com/im-tnyx/TK-Money.git refs/heads/main)
+          current=$(GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c http.followRedirects=false ls-remote --exit-code --refs "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main)
           test "$current" = "$GITHUB_SHA"$'\trefs/heads/main'
       - name: Sign with retained dedicated development identity
         env:
@@ -843,7 +852,7 @@ jobs:
       - name: Confirm live main before encrypted delivery
         run: |
           set -euo pipefail
-          current=$(GIT_TERMINAL_PROMPT=0 git -c credential.helper= ls-remote --exit-code --refs https://github.com/im-tnyx/TK-Money.git refs/heads/main)
+          current=$(GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c http.followRedirects=false ls-remote --exit-code --refs "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main)
           test "$current" = "$GITHUB_SHA"$'\trefs/heads/main'
       - name: Upload ciphertext and public evidence only
         id: final_upload
@@ -863,8 +872,12 @@ jobs:
       - name: Record owner decryption and APK verification requirement
         env:
           ARTIFACT_URL: ${{ steps.final_upload.outputs.artifact-url }}
+          ARTIFACT_ID: ${{ steps.final_upload.outputs.artifact-id }}
           SOURCE_SHA: ${{ needs.admit.outputs.head }}
         run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          test "$ARTIFACT_URL" = "https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT_ID"
           {
             printf '\n## Encrypted Google Backup development APK\n\n'
             printf '[Download encrypted artifact](%s)\n\n' "$ARTIFACT_URL"

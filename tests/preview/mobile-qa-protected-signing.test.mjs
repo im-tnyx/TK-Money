@@ -7,6 +7,7 @@ const SHA='a'.repeat(40),DIGEST='b'.repeat(64);
 function env(){
   return {GITHUB_ACTIONS:'true',RUNNER_ENVIRONMENT:'github-hosted',RUNNER_OS:'Linux',
     GITHUB_WORKFLOW_REF:'im-tnyx/TK-Money/.github/workflows/mobile-qa-build.yml@refs/heads/main',GITHUB_WORKFLOW_SHA:SHA,
+    GITHUB_REPOSITORY_ID:'1475367706',GITHUB_REPOSITORY_OWNER_ID:'271889561',
     GITHUB_SHA:SHA,GITHUB_REPOSITORY:'im-tnyx/TK-Money',QA_SIGNING:'persistent-test',MOBILE_SIGNING_ENABLED:'true',
     ANDROID_CERT_SHA256:DIGEST,GITHUB_RUN_ID:'123',GITHUB_RUN_NUMBER:'1',GITHUB_RUN_ATTEMPT:'1',
     INPUT_ARTIFACT_ID:'456',INPUT_ARTIFACT_DIGEST:DIGEST,ADMITTED_SOURCE:'main',ADMITTED_PLATFORM:'android',
@@ -43,7 +44,7 @@ test('phase credential boundaries exclude keys from inspection and tokens from s
   }
 });
 test('workflow keeps keys in one main-only protected step and final upload follows verification',()=>{
-  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8');
+  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').replace(/\r\n/g,'\n');
   const parts=workflow.split('\n  sign:\n');
   assert.equal(parts.length,2);const [build,remaining]=parts;
   const sign=remaining.split('\n  google_prepare:\n')[0];
@@ -70,4 +71,14 @@ test('workflow keeps keys in one main-only protected step and final upload follo
   assert.match(sign,/retention-days: 7/);
   assert.doesNotMatch(sign,/continue-on-error|always\(\)|secrets\.IOS_/);
   assert.equal((sign.match(/GH_TOKEN:/g)||[]).length,3);
+});
+
+test('a protected job cannot mix workflow names or omit either trusted Actions ID', () => {
+  const renamed = { ...env(), GITHUB_REPOSITORY: 'im-tnyx/tnik' };
+  assert.throws(() => protectedSigningContext(renamed, 'inspect'));
+  renamed.GITHUB_WORKFLOW_REF = renamed.GITHUB_WORKFLOW_REF.replace('TK-Money', 'tnik');
+  assert.equal(protectedSigningContext(renamed, 'inspect').context.repository, 'im-tnyx/tnik');
+  for (const field of ['GITHUB_REPOSITORY_ID', 'GITHUB_REPOSITORY_OWNER_ID']) {
+    assert.throws(() => protectedSigningContext({ ...renamed, [field]: undefined }, 'inspect'));
+  }
 });

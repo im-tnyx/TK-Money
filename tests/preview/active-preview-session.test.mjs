@@ -29,7 +29,9 @@ import { ACTIVE_REFRESH_PENDING_FILE, installLockedDependencies,
 const head = 'a'.repeat(40), base = 'b'.repeat(40), next = 'c'.repeat(40);
 const generation = '11111111-1111-4111-8111-111111111111';
 const boot = '22222222-2222-2222-2222-222222222222:10';
-const repo = { id: 1475367706, full_name: 'im-tnyx/TK-Money' };
+const repo = { id: 1475367706, owner: { id: 271889561 }, full_name: 'im-tnyx/TK-Money' };
+const packingContext = { GITHUB_REPOSITORY: repo.full_name,
+  GITHUB_REPOSITORY_ID: '1475367706', GITHUB_REPOSITORY_OWNER_ID: '271889561', GITHUB_ACTOR_ID: '271889561', };
 const metro = { pid: 1234, startTicks: '42', bootId: boot.split(':')[0], port: 8081,
   custodyId: '66666666-6666-4666-8666-666666666666' };
 const session = { generation, boot, name: 'fixture-preview', id: '42', pr: 22,
@@ -169,7 +171,7 @@ test('private active state is generation-bound and rejects unsafe state files', 
 test('trusted packed worker is built from infrastructure files and never starts from PR events or boot', () => {
   const root = new URL('../../', import.meta.url);
   const read = path => readFileSync(new URL(path, root), 'utf8');
-  const program = buildActivePreviewProgram(read);
+  const program = buildActivePreviewProgram(read, packingContext);
   assert.match(program, /^import \{ control, activeDiagnostic \} from "data:text\/javascript;base64,/);
   assert.equal(spawnSync(process.execPath, ['--input-type=module', '--check'], { input: program }).status, 0);
   const worker = read('.github/scripts/codespaces/active-preview-session.mjs');
@@ -222,7 +224,7 @@ test('packed controller executes its full import graph and disarms under real Li
       .replaceAll('/var/lib/tk-money-preview/checkout', project)
       .replaceAll('studious-system-q7wgpqqg9rwp3rqp', 'fixture-preview')
       .replaceAll('54599444', '42');
-    const program = buildActivePreviewProgram(fixtureCode);
+    const program = buildActivePreviewProgram(fixtureCode, packingContext);
     const context = { HOME: home, PATH: process.env.PATH, CODESPACES: 'true',
       CODESPACE_NAME: 'fixture-preview' };
     const execute = (name, id, env, input = program) =>
@@ -256,14 +258,14 @@ test('packed controller executes its full import graph and disarms under real Li
     }), 'ACTIVE_POLLING_DISABLED');
     const alias = join(dir, 'alias');
     symlinkSync(project, alias, 'dir');
-    const aliasedProgram = buildActivePreviewProgram(path => fixtureCode(path).replaceAll(project, alias));
+    const aliasedProgram = buildActivePreviewProgram(path => fixtureCode(path).replaceAll(project, alias), packingContext);
     assertDenied(execute('fixture-preview', '42', context, aliasedProgram), 'ACTIVE_WORKSPACE_DENIED');
     // Only the controller's root is absent. Its packed dependencies still load
     // from the valid fixture so the realpath exception reaches assertContext.
     const missing = join(dir, 'missing-workspace');
     assert.equal(existsSync(missing), false);
     const missingProgram = buildActivePreviewProgram(path => fixtureCode(path).replaceAll(project,
-      path === '.github/scripts/codespaces/active-preview-session.mjs' ? missing : project));
+      path === '.github/scripts/codespaces/active-preview-session.mjs' ? missing : project), packingContext);
     assertDenied(execute('fixture-preview', '42', context, missingProgram), 'ACTIVE_WORKSPACE_DENIED');
     assert.equal(existsSync(missing), false);
     // Override the platform only in the isolated test child, before control().
@@ -1032,6 +1034,7 @@ class LifecycleSocket extends EventTarget {
 async function lifecycleTicket(overrides = {}) {
   const { publicKey, privateKey } = await webcrypto.subtle.generateKey('Ed25519', true, ['sign','verify']);
   const issuer = createManualIssuer({ privateKey, dispatch: {
+    GITHUB_REPOSITORY_ID: '1475367706', GITHUB_REPOSITORY_OWNER_ID: '271889561', GITHUB_ACTOR_ID: '271889561',
     GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
     GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
     GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
@@ -1320,6 +1323,7 @@ test('runner event activation enforces scoped metadata token, frames stdio secur
     Buffer.from(pkcs8).toString('base64').match(/.{1,64}/g).join('\n') +
     '\n-----END PRIVATE KEY-----\n';
   const env = {
+    GITHUB_REPOSITORY_ID: '1475367706', GITHUB_REPOSITORY_OWNER_ID: '271889561', GITHUB_ACTOR_ID: '271889561',
     GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
     GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
     GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
@@ -1332,7 +1336,7 @@ test('runner event activation enforces scoped metadata token, frames stdio secur
     PR_NUMBER: String(session.pr), TARGET_SHA: head, PR_BASE_SHA: base,
     MERGE_BASE: base, TARGET_PLATFORM: 'all',
   };
-  const capturedPr = { number: session.pr, state: 'open', head: { sha: head, ref: session.branch }, base: { sha: base } };
+  const capturedPr = pr(head);
   await assert.rejects(activatePreviewEvent({
     env: { ...env, PREVIEW_METADATA_TOKEN: 'ghu_' + 'b'.repeat(36) }, program: 'console.log(1);', capturedPr,
   }), /ACTIVE_LOCAL_AUTH_REQUIRED/);
@@ -1426,7 +1430,7 @@ test('runner event activation enforces scoped metadata token, frames stdio secur
       if (args[0] === 'api') {
         return JSON.stringify({
           name: session.name, id: Number(session.id), display_name: 'TK Money PR Preview Only',
-          repository: { full_name: 'im-tnyx/TK-Money' }, owner: { login: 'im-tnyx' }, state: 'Available',
+          repository: { id: 1475367706, owner: { id: 271889561 }, full_name: 'im-tnyx/TK-Money' }, owner: { login: 'im-tnyx', id: 271889561 }, state: 'Available',
         });
       }
       const text = opts.input.toString('utf8');
@@ -1510,8 +1514,8 @@ test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isol
         res.end(JSON.stringify({
           number: 22, state: 'open', changed_files: 1,
           user: { id: 271889561, login: 'im-tnyx' },
-          head: { ref: 'feat/detached', sha: headSha, repo: { id: 1475367706, full_name: 'im-tnyx/TK-Money' } },
-          base: { ref: 'main', sha: baseSha, repo: { id: 1475367706, full_name: 'im-tnyx/TK-Money' } },
+          head: { ref: 'feat/detached', sha: headSha, repo: { id: 1475367706, owner: { id: 271889561 }, full_name: 'im-tnyx/TK-Money' } },
+          base: { ref: 'main', sha: baseSha, repo: { id: 1475367706, owner: { id: 271889561 }, full_name: 'im-tnyx/TK-Money' } },
         }));
         return;
       }
@@ -1539,6 +1543,7 @@ test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isol
     const { publicKey, privateKey } = await webcrypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
     const pub = base64url(new Uint8Array(await webcrypto.subtle.exportKey('raw', publicKey)));
     const issuer = createManualIssuer({ privateKey, dispatch: {
+      GITHUB_REPOSITORY_ID: '1475367706', GITHUB_REPOSITORY_OWNER_ID: '271889561', GITHUB_ACTOR_ID: '271889561',
       GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
       GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
       GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
@@ -1564,7 +1569,7 @@ test('real SSH_DEMUX to activate-event to detached daemon-event verifies FD isol
       .replace('function requireEventMetroFence(candidate) {',
         'function requireEventMetroFence(candidate) {\n  return true;')
       .replace('if (event) await requirePreviewListener(session.metro, event.checkpoint);\n  else await requirePreviewListener(session.metro);', '');
-    const program = buildActivePreviewProgram(fixtureCode);
+    const program = buildActivePreviewProgram(fixtureCode, packingContext);
     const sentinelMetaToken = 'ghs_SentinelMeta' + 'q'.repeat(24);
     const launchCycle = async gen => {
       const proposal = await issuer.reserve(0, {
@@ -1731,7 +1736,7 @@ test('No-Wake state gate, remote shell SSH_DEMUX quoting, and controller pidfd r
       '\n-----END PRIVATE KEY-----\n';
     const baseMeta = {
       name: session.name, id: Number(session.id), display_name: 'TK Money PR Preview Only',
-      repository: { full_name: 'im-tnyx/TK-Money' }, owner: { login: 'im-tnyx' },
+      repository: { id: 1475367706, owner: { id: 271889561 }, full_name: 'im-tnyx/TK-Money' }, owner: { login: 'im-tnyx', id: 271889561 },
     };
     assert.doesNotThrow(() => requireAvailableCodespace({ ...baseMeta, state: 'Available' }, session.name, session.id));
     for (const badState of ['Shutdown', 'ShuttingDown', 'Starting', '', null, undefined, 123]) {
@@ -1739,6 +1744,7 @@ test('No-Wake state gate, remote shell SSH_DEMUX quoting, and controller pidfd r
         /ACTIVE_CODESPACE_NOT_AVAILABLE/);
     }
     const env = {
+      GITHUB_REPOSITORY_ID: '1475367706', GITHUB_REPOSITORY_OWNER_ID: '271889561', GITHUB_ACTOR_ID: '271889561',
       GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_REF: 'refs/heads/main',
       GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_RUN_ATTEMPT: '1',
       GITHUB_ACTOR: 'im-tnyx', TRIGGERING_ACTOR: 'im-tnyx',
@@ -1751,7 +1757,7 @@ test('No-Wake state gate, remote shell SSH_DEMUX quoting, and controller pidfd r
       PR_NUMBER: String(session.pr), TARGET_SHA: head, PR_BASE_SHA: base,
       MERGE_BASE: base, TARGET_PLATFORM: 'all',
     };
-    const capturedPr = { number: session.pr, state: 'open', head: { sha: head, ref: session.branch }, base: { sha: base } };
+    const capturedPr = pr(head);
 
     // Initial Shutdown state prevents relay reservation and SSH activation.
     let relayCalls = 0, sshCalls = 0;

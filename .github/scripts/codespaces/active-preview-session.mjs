@@ -21,6 +21,8 @@ import { checkLiveSourceTree, checkLiveSourceTreeAsync } from './verify-preview-
 import { verifyAdmission } from './event-relay/protocol.mjs';
 
 const ROOT = '/var/lib/tk-money-preview/checkout';
+// The trusted runner replaces this single literal with the admitted Actions name
+// before streaming the closed program. The unbundled module cannot run control.
 const REPO = 'im-tnyx/TK-Money';
 const PUBLIC_REMOTE = 'https://github.com/' + REPO;
 const STATE = join(homedir(), '.cache', 'tk-money-expo-preview');
@@ -112,7 +114,8 @@ const validSha = value => typeof value === 'string' && SHA.test(value);
 const validPlatform = value => ['all', 'android', 'ios'].includes(value);
 const validPid = value => Number.isSafeInteger(value) && value > 1;
 const validTicks = value => typeof value === 'string' && TICKS.test(value);
-const repoMatches = value => value?.id === REPO_ID && value.full_name === REPO;
+const repoMatches = value => value?.id === REPO_ID && value.full_name === REPO &&
+  value.owner?.id === OWNER_ID && (value.owner.login === undefined || value.owner.login === OWNER);
 
 export function eligibleActivePR(pr, number, branch) {
   return positive(String(number)) && pr?.number === Number(number) && pr.state === 'open' &&
@@ -216,7 +219,7 @@ async function selectSnapshot(captured, session, read) {
       current.changed_files !== captured.changed_files) throw new SourceMoved();
   // Reuse the existing immutable owner/source-only selection policy.
   const snapshots = [captured, compare, current];
-  return selectOwnerPreview(number, () => snapshots.shift());
+  return selectOwnerPreview(number, () => snapshots.shift(), undefined, REPO);
 }
 
 export function workerEnvironment(env = process.env) {
@@ -377,7 +380,7 @@ function bootIdentity() {
 }
 
 function exactCheckout(head, root = ROOT) {
-  const origin = git(root, ['remote', 'get-url', 'origin']).trim().replace(/\.git$/, '');
+  const origin = git(root, ['remote', 'get-url', 'origin']).replace(/\r?\n$/, '').replace(/\.git$/, '');
   if (![PUBLIC_REMOTE, 'git@github.com:' + REPO, 'ssh://git@github.com/' + REPO].includes(origin) ||
       git(root, ['rev-parse', 'HEAD']).trim() !== head ||
       git(root, ['branch', '--show-current']).trim() ||
@@ -388,7 +391,7 @@ function exactCheckout(head, root = ROOT) {
 
 async function exactEventCheckout(head, event, root = ROOT) {
   const run = (...args) => eventGit(root, args, undefined, event);
-  const origin = (await run('remote', 'get-url', 'origin')).trim().replace(/\.git$/, '');
+  const origin = (await run('remote', 'get-url', 'origin')).replace(/\r?\n$/, '').replace(/\.git$/, '');
   if (![PUBLIC_REMOTE, 'git@github.com:' + REPO, 'ssh://git@github.com/' + REPO].includes(origin) ||
       (await run('rev-parse', 'HEAD')).trim() !== head ||
       (await run('branch', '--show-current')).trim() ||

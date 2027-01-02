@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 : "${RUNNER_TEMP:?}" "${GITHUB_REPOSITORY:?}" "${TARGET_PR:?}" "${PR_SHA:?}" "${PR_BASE_SHA:?}"
-gh api "repos/${GITHUB_REPOSITORY}/pulls/${TARGET_PR}" \
+[[ "$GITHUB_REPOSITORY" == 'im-tnyx/TK-Money' || "$GITHUB_REPOSITORY" == 'im-tnyx/tnik' ]]
+[[ "$GITHUB_REPOSITORY_ID" == '1475367706' && "$GITHUB_REPOSITORY_OWNER_ID" == '271889561' ]]
+[[ "$TARGET_PR" =~ ^[1-9][0-9]*$ ]]
+gh api --hostname github.com "repos/${GITHUB_REPOSITORY}/pulls/${TARGET_PR}" \
   > "$RUNNER_TEMP/preview-pr-after-paths.json"
-jq -e --argjson number "$TARGET_PR" '
+jq -e --arg repository "$GITHUB_REPOSITORY" --argjson number "$TARGET_PR" '
   .number == $number and
   .user.id == 271889561 and
   .head.repo.id == 1475367706 and
   .base.repo.id == 1475367706 and
-  .base.repo.full_name == "im-tnyx/TK-Money"
+  .head.repo.owner.id == 271889561 and .base.repo.owner.id == 271889561 and
+  .head.repo.full_name == $repository and .base.repo.full_name == $repository
 ' "$RUNNER_TEMP/preview-pr-after-paths.json" >/dev/null
 node .github/scripts/codespaces/verify-pr-preview-pr-snapshot.mjs \
   "$RUNNER_TEMP/preview-pr.json" \

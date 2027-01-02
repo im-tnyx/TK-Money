@@ -290,7 +290,7 @@ export function checkProjectReconciliations(records) {
     Blocked: ['Blocked', 'Backlog', 'Ready', 'In Progress', 'In Review'], Done: ['Done', 'Backlog'],
   };
   const time = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value) && !Number.isNaN(Date.parse(value));
-  const publicUrl = value => typeof value === 'string' && /^https:\/\/github\.com\/im-tnyx\/TK-Money\/(?:issues|pull)\/[1-9]\d*$/.test(value);
+  const publicUrl = value => typeof value === 'string' && /^https:\/\/github\.com\/im-tnyx\/(?:TK-Money|tnik)\/(?:issues|pull)\/[1-9]\d*$/.test(value);
   const onlyKeys = (value, keys) => Object.keys(value).every(key => keys.includes(key));
   // These are public assertions, not proof of semantic privacy or API provenance.
   // Validate each free-text field before it can enter a public coordinator receipt.
@@ -301,7 +301,7 @@ export function checkProjectReconciliations(records) {
   const safeReceipt = value => publicText(value, 240);
   const safeNarrative = value => publicText(value, 160);
   const publicEvidenceUrl = value => typeof value === 'string' &&
-    /^https:\/\/github\.com\/im-tnyx\/TK-Money\/(?:issues|pull)\/[1-9]\d*(?:#(?:issuecomment-\d+|discussion_r\d+))?$/.test(value);
+    /^https:\/\/github\.com\/im-tnyx\/(?:TK-Money|tnik)\/(?:issues|pull)\/[1-9]\d*(?:#(?:issuecomment-\d+|discussion_r\d+))?$/.test(value);
   const safeEvidence = value => publicText(value, 200) || publicEvidenceUrl(value);
   const safeTaskId = value => typeof value === 'string' && value.length <= 64 &&
     /^[A-Za-z][A-Za-z0-9]*(?:[.\-][A-Za-z0-9]+)*$/.test(value) &&
@@ -330,13 +330,24 @@ export function checkProjectReconciliations(records) {
       'outstandingAcceptance', 'operationalRequired', 'merged', 'ownerMergeAuthorized',
       'mergeRequired', 'postMergeVerified', 'reopened', 'scopeReassessed',
       'ownershipReassessed'].every(key => optional(l, key, value => typeof value === 'boolean'));
+  // A receipt describes an observation. Even a well-formed receipt cannot
+  // authorize a remote action. Preserve old records without reissuing them.
+  const receiptIdentity = r => {
+    const { key, repositoryId, ownerId } = r.resource;
+    const names = new Set([key, r.ownerRiskDecision, r.lifecycle.ownerDecision,
+      r.lifecycle.technicalReview, r.lifecycle.terminalEvidence]
+      .filter(publicEvidenceUrl).map(url => url.split('/')[4]));
+    if (names.size > 1) return false;
+    if (!names.has('tnik') && repositoryId === undefined && ownerId === undefined) return true;
+    return repositoryId === 1475367706 && ownerId === 271889561;
+  };
   const publicShape = r => onlyKeys(r, ['taskId', 'resource', 'discovery', 'lifecycle', 'fields', 'sync',
     'publicReceipt', 'externalVerification', 'previousRisk', 'ownerRiskDecision']) &&
     safeTaskId(r.taskId) &&
     (r.resource.kind !== 'draft' || (safeTaskId(r.resource.key) && r.resource.key === r.taskId)) &&
     optional(r, 'previousRisk', value => RISKS.includes(value)) &&
     optional(r, 'ownerRiskDecision', safeEvidence) &&
-    onlyKeys(r.resource, ['kind', 'key']) &&
+    onlyKeys(r.resource, ['kind', 'key', 'repositoryId', 'ownerId']) && receiptIdentity(r) &&
     onlyKeys(r.discovery, ['activeComplete', 'archivedComplete', 'creationPlanned', 'matches']) &&
     r.discovery.matches.every(m => object(m) && onlyKeys(m, ['resourceKey', 'itemAlias', 'archived']) &&
       m.resourceKey === r.resource.key && safeAlias(m.itemAlias, r.resource)) &&
@@ -366,8 +377,9 @@ export function checkProjectReconciliations(records) {
         !['READ_ONLY', 'PENDING', 'FAILED', 'SYNCED'].includes(r.sync.state) ||
         !object(r.sync.desired) || !object(r.sync.observed) || !Array.isArray(r.sync.pendingFields) ||
         !text(r.publicReceipt)) { add('INVALID_PROJECT_RECORD', at); continue; }
-    if (seen.has(r.taskId) || seen.has(r.resource.key)) add('DUPLICATE_PROJECT_RECORD', at);
-    seen.add(r.taskId); seen.add(r.resource.key);
+    const resourceKey = r.resource.key.replace('/im-tnyx/tnik/', '/im-tnyx/TK-Money/');
+    if (seen.has(r.taskId) || seen.has(resourceKey)) add('DUPLICATE_PROJECT_RECORD', at);
+    seen.add(r.taskId); seen.add(resourceKey);
     const d = r.discovery, l = r.lifecycle, f = r.fields, s = r.sync;
     if (!safeReceipt(r.publicReceipt) || !publicShape(r)) add('UNSAFE_PUBLIC_RECEIPT', at);
     if (!d.activeComplete || !d.archivedComplete) add('INCOMPLETE_PROJECT_DISCOVERY', at);

@@ -63,7 +63,7 @@ jobs:
         run: npx --no-install expo export --platform android --platform ios
 
       - name: Prepare main Projects-card SDK preview without publishing credentials
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'im-tnyx/TK-Money'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik') && github.repository_id == '1475367706' && github.repository_owner_id == '271889561'
         env:
           TANIK_EXPO_GO_PREVIEW: '1'
           EXPO_NO_DOTENV: '1'
@@ -78,7 +78,7 @@ jobs:
           JS
 
       - name: Upload this main commit's prepared SDK preview
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'im-tnyx/TK-Money'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik') && github.repository_id == '1475367706' && github.repository_owner_id == '271889561'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: tanik-main-card-${{ github.sha }}
@@ -89,7 +89,7 @@ jobs:
   publish_main_card:
     name: Publish main Expo Go Projects card
     needs: validate
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'im-tnyx/TK-Money'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik') && github.repository_id == '1475367706' && github.repository_owner_id == '271889561'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: tk-money-eas-preview-trusted
@@ -123,11 +123,21 @@ jobs:
             appendFileSync(process.env.GITHUB_STEP_SUMMARY, 'Skipped an obsolete main push; a newer main revision owns the card.\n');
           }
           JS
-      - name: Install locked app and EAS tooling without Expo token
+      - name: Install and signature-verify the locked EAS CLI without credentials
         if: steps.current.outputs.publish == 'true'
+        id: verified_cli
+        run: bash .github/scripts/eas/install-verified-eas-cli.sh
+      - name: Install locked app dependencies without Expo token
+        if: steps.current.outputs.publish == 'true'
+        env:
+          NPM_CONFIG_CACHE: ${{ steps.verified_cli.outputs.app_cache }}
         run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm ci --prefix .github/preview-eas-cli --ignore-scripts --no-audit --no-fund
+          set -euo pipefail
+          [[ "$NPM_CONFIG_CACHE" == "${RUNNER_TEMP:?}"/tk-eas-app-cache.???????? ]]
+          [[ -d "$NPM_CONFIG_CACHE" && ! -L "$NPM_CONFIG_CACHE" && -O "$NPM_CONFIG_CACHE" ]]
+          test "$(stat -c '%a' -- "$NPM_CONFIG_CACHE")" = 700
+          test "$(npm config get cache)" = "$NPM_CONFIG_CACHE"
+          npm ci --ignore-scripts --no-audit --no-fund --cache "$NPM_CONFIG_CACHE" --registry=https://registry.npmjs.org
       - name: Download only this run's prepared main SDK preview
         if: steps.current.outputs.publish == 'true'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -139,12 +149,18 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           EXPO_GO_INPUT_DIR: ${{ runner.temp }}/main-card
+          EAS_CLI_ROOT: ${{ steps.verified_cli.outputs.cli_root }}
         run: |
+          set -euo pipefail
           test -n "$EXPO_TOKEN"
+          [[ "$EAS_CLI_ROOT" == "${RUNNER_TEMP:?}"/tk-eas-cli.???????? ]]
+          [[ -d "$EAS_CLI_ROOT" && ! -L "$EAS_CLI_ROOT" && -O "$EAS_CLI_ROOT" ]]
+          test "$(stat -c '%a' -- "$EAS_CLI_ROOT")" = 700
+          test -x "$EAS_CLI_ROOT/node_modules/.bin/eas"
           node --input-type=module <<'JS'
           import { appendFileSync } from 'node:fs';
           import { formatMainCardSummary, publishPreview } from './scripts/expo-go/publish-preview.mjs';
           const result = publishPreview({ platform: 'all', expectedHead: process.env.GITHUB_SHA,
-            inputDir: process.env.EXPO_GO_INPUT_DIR });
+            inputDir: process.env.EXPO_GO_INPUT_DIR, cliRoot: process.env.EAS_CLI_ROOT });
           appendFileSync(process.env.GITHUB_STEP_SUMMARY, formatMainCardSummary(result));
           JS

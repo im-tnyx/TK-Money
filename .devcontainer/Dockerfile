@@ -49,6 +49,7 @@ RUN mkdir -p "$ANDROID_HOME/cmdline-tools" \
 # Non-login Android worker. No sudo grant, setuid launcher, service or build at startup.
 COPY scripts/native/build-google-dev-apk.sh scripts/native/prepare-google-dev-source.sh \
     scripts/native/prepare-google-dev-native.mjs scripts/native/prepare-mobile-qa-native.mjs \
+    scripts/native/repository-identity.mjs \
     scripts/native/prepare-mobile-qa-workspace.mjs scripts/native/mobile-qa-native-baseline.mjs \
     scripts/native/compile-mobile-qa-apk.mjs scripts/native/select-mobile-qa-source.mjs \
     scripts/native/mobile-qa-manifest-policy.mjs scripts/native/mobile-qa-identity.mjs \

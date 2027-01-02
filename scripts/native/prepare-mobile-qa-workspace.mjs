@@ -1,3 +1,4 @@
+import { actionsRepository, matchesRepository } from './repository-identity.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, closeSync, existsSync, lstatSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync } from 'node:fs';
@@ -91,11 +92,16 @@ function verifyFiles(workspace, paths) {
   }
 }
 
-export function prepareWorkspace(env, api = githubApi, selectSource = selectMobileQaSource) {
+export function prepareWorkspace(env, api = githubApi, selectSource = selectMobileQaSource, publicIdentity) {
   const admitted = { source: env.ADMITTED_SOURCE, platform: env.ADMITTED_PLATFORM, mode: env.ADMITTED_MODE, signing: env.ADMITTED_SIGNING,
     head: env.ADMITTED_HEAD, base: env.ADMITTED_BASE, prNumber: env.ADMITTED_PR_NUMBER };
   const current = () => requireSelection(selectSource(env, api), admitted);
   const selected = current();
+  // The installed image uses a direct numeric GitHub lookup. Actions uses its
+  // own immutable platform context. Neither accepts a repository input.
+  const repository = publicIdentity === undefined ? actionsRepository(env) : publicIdentity.full_name;
+  if (publicIdentity !== undefined && (env.GITHUB_REPOSITORY !== undefined ||
+      !matchesRepository(publicIdentity, repository))) throw Error('Invalid public source identity.');
   const temp = realpathSync(env.RUNNER_TEMP);
   const orchestration = realpathSync(env.GITHUB_WORKSPACE);
   if (temp === orchestration || temp.startsWith(orchestration + sep) || orchestration.startsWith(temp + sep)) throw Error('Runner scratch directory must be separate from orchestration.');
@@ -103,7 +109,8 @@ export function prepareWorkspace(env, api = githubApi, selectSource = selectMobi
   // Fixed public repository and exact SHA: no token, credential helper, source scripts,
   // submodule recursion, or global/system Git configuration in the fetch process.
   git(workspace, ['init', '--template=']);
-  git(workspace, ['fetch', '--no-tags', '--depth=1', 'https://github.com/im-tnyx/TK-Money.git', selected.head]);
+  git(workspace, ['-c', 'http.followRedirects=false', 'fetch', '--no-tags', '--depth=1',
+    'https://github.com/' + repository + '.git', selected.head]);
   if (git(workspace, ['rev-parse', 'FETCH_HEAD^{commit}']).trim() !== selected.head) throw Error('Fetched source SHA mismatch.');
   const paths = validateTree(git(workspace, ['ls-tree', '-r', '-z', '--full-tree', selected.head]));
   git(workspace, ['checkout', '--detach', selected.head]);

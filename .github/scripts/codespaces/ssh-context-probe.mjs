@@ -28,9 +28,10 @@ export function collectContext(expectedName, {
       !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(expectedName)) {
     throw Error('SSH_DIAGNOSTIC_EXPECTED_NAME_DENIED');
   }
-  let workspaceMatches = false;
-  try { workspaceMatches = realpath('/workspaces/TK-Money') === '/workspaces/TK-Money'; }
-  catch { /* unavailable is not a positive observation */ }
+  // Diagnostic only. Neither a path nor this boolean authorizes the workspace.
+  const workspaceMatches = ['/workspaces/TK-Money', '/workspaces/tnik'].some(path => {
+    try { return realpath(path) === path; } catch { return false; }
+  });
   const values = [
     platform === 'linux',
     env.CODESPACES === 'true',

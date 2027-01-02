@@ -161,7 +161,7 @@ export async function runLoginController(mode, env = process.env, {
     let metadata;
     try {
       metadata = JSON.parse(raw);
-      requireDedicatedPreviewCodespace(metadata, name, id);
+      requireDedicatedPreviewCodespace(metadata, name, id, env.GITHUB_REPOSITORY);
     } catch { deny('ACTIVE_LOGIN_IDENTITY_DENIED'); }
     if (metadata.state !== 'Available') deny('ACTIVE_LOGIN_NOT_AVAILABLE');
   }

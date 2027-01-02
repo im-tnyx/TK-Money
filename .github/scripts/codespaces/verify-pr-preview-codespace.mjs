@@ -1,3 +1,4 @@
+import { actionsRepository, matchesRepository, OWNER_ID } from '../../../scripts/native/repository-identity.mjs';
 // Trusted-main gate: a variable naming a Codespace is not authorization to
 // disrupt an editing workspace. Match independent GitHub-owned identity and
 // explicit owner-applied preview-only intent before wake or SSH.
@@ -8,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 export const PREVIEW_ONLY_DISPLAY_NAME = 'TK Money PR Preview Only';
 export const KNOWN_EDITING_CODESPACE = 'automatic-orbit-jjxwq55wqr5gcj7gj';
 
-export function requireDedicatedPreviewCodespace(metadata, expectedName, expectedId) {
+export function requireDedicatedPreviewCodespace(metadata, expectedName, expectedId, repository = metadata?.repository?.full_name) {
   if (typeof expectedName !== 'string' ||
       expectedName.length > 128 ||
       !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(expectedName)) {
@@ -27,7 +28,7 @@ export function requireDedicatedPreviewCodespace(metadata, expectedName, expecte
       metadata.name !== expectedName ||
       metadata.id !== Number(expectedId) ||
       metadata.display_name !== PREVIEW_ONLY_DISPLAY_NAME ||
-      metadata.repository?.full_name !== 'im-tnyx/TK-Money' ||
+      !matchesRepository(metadata.repository, repository) || metadata.owner?.id !== OWNER_ID ||
       metadata.owner?.login !== 'im-tnyx') {
     throw new Error('Codespace does not match the dedicated preview-only name, ID, label, owner and repository allowlist.');
   }
@@ -40,7 +41,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const [file, expectedName, expectedId] = process.argv.slice(2);
     if (!file) throw new Error('Missing Codespace API metadata file.');
     const metadata = JSON.parse(readFileSync(file, 'utf8'));
-    requireDedicatedPreviewCodespace(metadata, expectedName, expectedId);
+    requireDedicatedPreviewCodespace(metadata, expectedName, expectedId, actionsRepository(process.env));
     console.log('Dedicated preview-only Codespace identity verified.');
   } catch (error) {
     console.error(`::error::Preview isolation gate denied: ${error.message}`);

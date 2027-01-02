@@ -43,6 +43,7 @@ concurrency:
 jobs:
   eas_preview:
     if: >-
+      (github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik') && github.repository_id == '1475367706' && github.repository_owner_id == '271889561' &&
       github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
       github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' && github.run_attempt == '1' &&
       contains(fromJSON('["publish_update","publish_draft_update","build_preview"]'), inputs.operation)
@@ -61,6 +62,7 @@ jobs:
 
   codespaces_eligibility:
     if: >-
+      (github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik') && github.repository_id == '1475367706' && github.repository_owner_id == '271889561' &&
       github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
       github.event_name == 'workflow_dispatch' && inputs.operation == 'codespaces_live' &&
       github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx'
@@ -92,6 +94,7 @@ jobs:
   codespaces_live:
     needs: codespaces_eligibility
     if: >-
+      (github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik') && github.repository_id == '1475367706' && github.repository_owner_id == '271889561' &&
       github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
       github.event_name == 'workflow_dispatch' && inputs.operation == 'codespaces_live' &&
       github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' &&
@@ -284,7 +287,7 @@ jobs:
         run: |
           set -euo pipefail
           gh codespace ssh --codespace "$CODESPACE_NAME" -- \
-            bash -s < .github/scripts/codespaces/prepare-managed-checkout.sh
+            bash -s -- "$GITHUB_REPOSITORY" "$GITHUB_REPOSITORY_ID" "$GITHUB_REPOSITORY_OWNER_ID" < .github/scripts/codespaces/prepare-managed-checkout.sh
       - name: Disarm old generation and preflight selected checkout and managed Metro
         if: steps.pr.outputs.approved == 'true'
         env:
@@ -321,7 +324,7 @@ jobs:
             node --input-type=module - "$mode" \
             < .github/scripts/codespaces/preflight-pr-codespaces-preview.mjs
           result="$(gh codespace ssh --codespace "$CODESPACE_NAME" -- \
-            bash -s -- "$TARGET_SHA" < .github/scripts/codespaces/check-pr-codespaces-preview.sh)"
+            bash -s -- "$TARGET_SHA" "$GITHUB_REPOSITORY" "$GITHUB_REPOSITORY_ID" "$GITHUB_REPOSITORY_OWNER_ID" < .github/scripts/codespaces/check-pr-codespaces-preview.sh)"
           case "$result" in
             *EXACT_SHA|*REFRESH_REQUIRED) ;;
             *) echo '::error::Unexpected Codespace probe result.'; exit 1 ;;
@@ -396,6 +399,7 @@ jobs:
           # permissions, SHA-256, Git bundle and exact selected PR commit.
           gh codespace ssh --codespace "$CODESPACE_NAME" -- \
             bash -s -- "$TARGET_SHA" "$TARGET_PR" "$remote_bundle" "$bundle_sha256" "$mode" "$PR_BASE_SHA" "$MERGE_BASE" \
+              "$GITHUB_REPOSITORY" "$GITHUB_REPOSITORY_ID" "$GITHUB_REPOSITORY_OWNER_ID" \
             < "$RUNNER_TEMP/trusted-metro-sync.sh"
 
       - name: Verify served Metro source
@@ -456,7 +460,7 @@ jobs:
 
   codespaces_stop:
     if: >-
-      github.repository == 'im-tnyx/TK-Money' && github.ref == 'refs/heads/main' &&
+      (github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik') && github.repository_id == '1475367706' && github.repository_owner_id == '271889561' && github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch' && inputs.operation == 'codespaces_stop' &&
       github.actor == 'im-tnyx' && github.triggering_actor == 'im-tnyx' && github.run_attempt == '1'
     runs-on: ubuntu-latest

@@ -70,6 +70,6 @@ test('signer rejects disabled or PR context before opening any path or key',()=>
   assert.throws(()=>signVerifiedTestApk({context:{...context,source:'pr',sourceSha:'d'.repeat(40),prNumber:'33'}}),/reviewed main/);
 });
 test('persistent signer is excluded from the build job',()=>{
-  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').split('\n  sign:\n')[0];
+  const workflow=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').replace(/\r\n/g,'\n').split('\n  sign:\n')[0];
   assert.doesNotMatch(workflow,/sign-mobile-qa-test-apk|VerifyAndroidTestKey|environment:\s*mobile-signing/);
 });

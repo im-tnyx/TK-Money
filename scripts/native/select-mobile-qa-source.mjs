@@ -3,10 +3,7 @@ import { appendFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const REPO = 'im-tnyx/TK-Money';
-const REPO_ID = 1475367706;
-const OWNER = 'im-tnyx';
-const OWNER_ID = 271889561;
+import { actionsRepository, isActionsRepository, matchesRepository, OWNER, OWNER_ID } from './repository-identity.mjs';
 
 function requireSha(value) {
   if (typeof value !== 'string' || !/^[0-9a-f]{40}$/.test(value)) throw Error('A full lowercase commit SHA is required.');
@@ -14,11 +11,10 @@ function requireSha(value) {
 }
 
 function requireContext(env) {
-  if (env.GITHUB_REPOSITORY !== REPO || env.GITHUB_REPOSITORY_ID !== String(REPO_ID) ||
-      env.GITHUB_REPOSITORY_OWNER_ID !== String(OWNER_ID) || env.GITHUB_REF !== 'refs/heads/main' ||
+  if (!isActionsRepository(env) || env.GITHUB_REF !== 'refs/heads/main' ||
       env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || env.GITHUB_ACTOR !== OWNER ||
       env.GITHUB_ACTOR_ID !== String(OWNER_ID) || env.GITHUB_TRIGGERING_ACTOR !== OWNER ||
-      env.GITHUB_RUN_ATTEMPT !== '1') throw Error('Fresh owner-only dispatch from TK-Money main required.');
+      env.GITHUB_RUN_ATTEMPT !== '1') throw Error('Fresh owner-only dispatch from the canonical main branch required.');
   return requireSha(env.GITHUB_SHA);
 }
 
@@ -28,15 +24,11 @@ function requireMain(api, dispatchSha) {
       requireSha(main.object.sha) !== dispatchSha) throw Error('Main moved; dispatch again from current main.');
 }
 
-function requireRepository(value) {
-  return value?.id === REPO_ID && value.full_name === REPO && value.owner?.id === OWNER_ID;
-}
-
-function requirePr(pr, number, head, base) {
+function requirePr(pr, number, head, base, repository) {
   if (pr?.number !== Number(number) || pr.state !== 'open' ||
       pr.user?.id !== OWNER_ID || pr.user.login !== OWNER ||
       typeof pr.draft !== 'boolean' ||
-      !requireRepository(pr.head?.repo) || !requireRepository(pr.base?.repo) ||
+      !matchesRepository(pr.head?.repo, repository) || !matchesRepository(pr.base?.repo, repository) ||
       typeof pr.head.ref !== 'string' || !pr.head.ref || pr.head.ref === 'main' ||
       pr.base.ref !== 'main' ||
       pr.head.sha !== head || pr.base.sha !== base) {
@@ -81,14 +73,14 @@ export function selectMobileQaSource(env, api) {
   const head = requireSha(pr?.head?.sha);
   if (requestedHead !== undefined && requestedHead !== head) throw Error('PR HEAD differs from expected SHA; check the PR and dispatch again.');
   if (head === base) throw Error('PR must contain changes beyond main.');
-  const draft = requirePr(pr, number, head, base);
+  const draft = requirePr(pr, number, head, base, env.GITHUB_REPOSITORY);
   const comparison = api(`compare/${base}...${head}?per_page=1`);
   if (comparison?.base_commit?.sha !== base || comparison?.merge_base_commit?.sha !== base ||
       comparison.status !== 'ahead' || comparison.behind_by !== 0 ||
       !Number.isSafeInteger(comparison.ahead_by) || comparison.ahead_by < 1) {
     throw Error('PR must include current main; reconcile before dispatch.');
   }
-  const current = requirePr(api(route), number, head, base);
+  const current = requirePr(api(route), number, head, base, env.GITHUB_REPOSITORY);
   if (current !== draft) throw Error('PR state changed; dispatch again.');
   requireMain(api, base);
   return { source, platform, mode, signing, head, base, prNumber: number };
@@ -98,8 +90,7 @@ export function selectMobileQaSource(env, api) {
 export function selectMobileQaCandidateSource(env, api) {
   const number = env.QA_CANDIDATE_PR_NUMBER;
   const ref = env.QA_CANDIDATE_REF;
-  if (env.GITHUB_REPOSITORY !== REPO || env.GITHUB_REPOSITORY_ID !== String(REPO_ID) ||
-      env.GITHUB_REPOSITORY_OWNER_ID !== String(OWNER_ID) || env.GITHUB_EVENT_NAME !== 'pull_request' ||
+  if (!isActionsRepository(env) || env.GITHUB_EVENT_NAME !== 'pull_request' ||
       env.GITHUB_ACTOR !== OWNER || env.GITHUB_ACTOR_ID !== String(OWNER_ID) ||
       env.GITHUB_TRIGGERING_ACTOR !== OWNER || env.GITHUB_RUN_ATTEMPT !== '1' ||
       typeof number !== 'string' || !/^[1-9][0-9]*$/.test(number) || !Number.isSafeInteger(Number(number)) ||
@@ -111,14 +102,14 @@ export function selectMobileQaCandidateSource(env, api) {
   const base = requireSha(env.QA_CANDIDATE_BASE);
   const merge = requireSha(env.GITHUB_SHA);
   if (head === base || merge === head || merge === base) throw Error('Invalid candidate merge context.');
-  const workflow = REPO + '/.github/workflows/mobile-qa-candidate.yml@';
+  const workflow = env.GITHUB_REPOSITORY + '/.github/workflows/mobile-qa-candidate.yml@';
   if (![workflow + env.GITHUB_REF, workflow + 'refs/heads/' + ref].includes(env.GITHUB_WORKFLOW_REF) ||
       ![merge, head].includes(env.GITHUB_WORKFLOW_SHA)) throw Error('Unexpected candidate workflow identity.');
   requireMain(api, base);
   const route = 'pulls/' + number;
   const currentPr = () => {
     const pr = api(route);
-    const draft = requirePr(pr, number, head, base);
+    const draft = requirePr(pr, number, head, base, env.GITHUB_REPOSITORY);
     if (pr.head.ref !== ref) throw Error('Candidate branch changed.');
     return draft;
   };
@@ -145,7 +136,7 @@ export function selectMobileQaCandidateSource(env, api) {
 export function githubApi(path) {
   try {
     return JSON.parse(execFileSync('gh', ['api', '--hostname', 'github.com', '--method', 'GET',
-      `repos/${REPO}/${path}`], {
+      `repos/${actionsRepository(process.env)}/${path}`], {
       encoding: 'utf8', timeout: 20000, maxBuffer: 8 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'pipe'],
     }));

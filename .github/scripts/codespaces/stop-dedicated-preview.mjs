@@ -1,3 +1,4 @@
+import { isActionsRepository, OWNER_ID } from '../../../scripts/native/repository-identity.mjs';
 // Main-owned lifecycle control. No SSH, SCP, start API or source checkout.
 import { execFileSync } from 'node:child_process';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -8,7 +9,7 @@ import { fenceRelayStop, importPrivateEd25519Key } from './event-relay/control-c
 import { KNOWN_EDITING_CODESPACE, requireDedicatedPreviewCodespace } from './verify-pr-preview-codespace.mjs';
 
 export function requireStopDispatch(env) {
-  if (env.GITHUB_REPOSITORY !== 'im-tnyx/TK-Money' || env.GITHUB_REF !== 'refs/heads/main' ||
+  if (!isActionsRepository(env) || env.GITHUB_ACTOR_ID !== String(OWNER_ID) || env.GITHUB_REF !== 'refs/heads/main' ||
       env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || env.GITHUB_ACTOR !== 'im-tnyx' ||
       env.TRIGGERING_ACTOR !== 'im-tnyx' || env.GITHUB_RUN_ATTEMPT !== '1' ||
       env.PREVIEW_OPERATION !== 'codespaces_stop') throw Error('STOP_DISPATCH_DENIED');
@@ -46,14 +47,14 @@ export async function fenceRelayStopForShutdown(env, {
   }
 }
 
-export async function stopDedicatedPreview(name, id, api, pause = wait, attempts = 24) {
+export async function stopDedicatedPreview(name, id, api, pause = wait, attempts = 24, repository) {
   if (typeof name !== 'string' || name.length > 128 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) ||
       name === KNOWN_EDITING_CODESPACE || typeof id !== 'string' ||
       !/^[1-9][0-9]*$/.test(id) || !Number.isSafeInteger(Number(id))) throw Error('STOP_IDENTITY_DENIED');
   const path = '/user/codespaces/' + name;
   const state = async () => {
     const metadata = await api('GET', path);
-    try { requireDedicatedPreviewCodespace(metadata, name, id); }
+    try { requireDedicatedPreviewCodespace(metadata, name, id, repository); }
     catch { throw Error('STOP_IDENTITY_DENIED'); }
     return metadata.state;
   };
@@ -89,7 +90,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (!process.env.GH_TOKEN) throw Error('STOP_CREDENTIAL_MISSING');
     const api = createStopCodespacesApi(process.env);
     await fenceRelayStopForShutdown(process.env);
-    const result = await stopDedicatedPreview(process.env.PREFERRED_CODESPACE, process.env.PREFERRED_CODESPACE_ID, api);
+    const result = await stopDedicatedPreview(process.env.PREFERRED_CODESPACE, process.env.PREFERRED_CODESPACE_ID, api, wait, 24, process.env.GITHUB_REPOSITORY);
     console.log('CODESPACES_' + result + ': Dedicated preview Codespace shutdown verified.');
   } catch (error) {
     console.error('::error::' + (/^STOP_[A-Z_]+$/.test(error?.message ?? '') ? error.message : 'STOP_FAILED'));

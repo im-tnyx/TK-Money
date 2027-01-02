@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { signingInputArtifactName } from './stage-mobile-qa-artifact.mjs';
 import { validateSigningArtifactMetadata } from './mobile-qa-signing-policy.mjs';
 
-const API='https://api.github.com/repos/im-tnyx/TK-Money/actions/artifacts/';
 const JSON_LIMIT=1024*1024;
 
 // Only a short-lived HTTPS location from the authenticated GitHub API
@@ -62,7 +61,7 @@ export async function downloadSigningInput({context,upload,token,runnerTemp,requ
     realpathSync(runnerTemp)!==runnerTemp||!lstatSync(runnerTemp).isDirectory()){
     throw Error('Invalid signing download context.');
   }
-  const endpoint=API+upload.id;
+  const endpoint='https://api.github.com/repos/'+context.repository+'/actions/artifacts/'+upload.id;
   const headers={Authorization:'Bearer '+token,Accept:'application/vnd.github+json',
     'X-GitHub-Api-Version':'2026-03-10','Accept-Encoding':'identity'};
   let directory,response,fd,accepted=false;

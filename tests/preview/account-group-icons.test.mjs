@@ -7,7 +7,7 @@ const names = ['money', 'account_balance', 'account_balance_wallet', 'credit_car
 
 test('all six built-in group IDs share one typed exact light 20dp symbol mapping', () => {
   const source = read('src/features/accounts/account-group-icon.tsx');
-  const icons = read('src/shared/ui/material-symbol.tsx');
+  const icons = read('src/shared/ui/material-symbol.tsx').replace(/\r\n/g, '\n');
   const tabs = read('src/shared/ui/material-tab-icon.tsx');
   const catalog = icons.slice(icons.indexOf('const light20Symbols = {'), icons.indexOf('export type Light20MaterialSymbolName'));
   const entries = [...catalog.matchAll(/  ([a-z_]+): \{\n    weight: 200, viewBox: '0 -960 960 960',\n    d: '([^']+)',\n  \},/g)];
@@ -76,7 +76,7 @@ test('database moves to the Account bottom tab and group choices retain shared r
 
 test('Account and Manage Accounts group headings use one screen gutter and the same leading group identity', () => {
   const account = read('src/features/accounts/account-screen.tsx');
-  const manage = read('src/features/accounts/manage-accounts-screen.tsx');
+  const manage = read('src/features/accounts/manage-accounts-screen.tsx').replace(/\r\n/g, '\n');
   const scaffold = read('src/shared/ui/screen-scaffold.tsx');
   const geometry = read('src/shared/theme/tokens/foundation/geometry.ts');
   const rows = read('src/shared/ui/selection-row.tsx');

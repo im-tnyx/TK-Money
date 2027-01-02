@@ -21,9 +21,9 @@ const repo = 'im-tnyx/TK-Money';
 const updateId = '11111111-1111-1111-1111-111111111111';
 const groupId = '22222222-2222-2222-2222-222222222222';
 const pr = {
-  number: 23, state: 'open', draft: true, user: { login: 'im-tnyx' },
-  base: { ref: 'main', sha: base, repo: { full_name: repo } },
-  head: { ref: 'feat/ui', sha: head, repo: { full_name: repo } },
+  number: 23, state: 'open', draft: true, user: { login: 'im-tnyx', id: 271889561 },
+  base: { ref: 'main', sha: base, repo: { full_name: repo, id: 1475367706, owner: { id: 271889561 } } },
+  head: { ref: 'feat/ui', sha: head, repo: { full_name: repo, id: 1475367706, owner: { id: 271889561 } } },
 };
 
 test('final selection rejects invalid numbers, closed or ready PRs, forks, wrong owners and stale commits', () => {
@@ -298,17 +298,20 @@ test('manual preview gates require complete conjunctions and reject unauthorized
   const main = "github.ref == 'refs/heads/main'";
   const first = "github.run_attempt == '1'";
   const dispatch = "github.event_name == 'workflow_dispatch'";
-  const repo = "github.repository == 'im-tnyx/TK-Money'";
+  const repo = "(github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik')";
+  const repositoryId = "github.repository_id == '1475367706'";
+  const ownerId = "github.repository_owner_id == '271889561'";
+  const identity = [repo, repositoryId, ownerId];
   const live = "inputs.operation == 'codespaces_live'";
   const stop = "inputs.operation == 'codespaces_stop'";
   const eligible = "needs.codespaces_eligibility.result == 'success'";
   const approved = "needs.codespaces_eligibility.outputs.approved == 'true'";
   const eas = `contains(fromJSON('["publish_update","publish_draft_update","build_preview"]'), inputs.operation)`;
   const expected = {
-    eas_preview: [dispatch, main, owner, trigger, first, eas],
-    codespaces_eligibility: [main, first, dispatch, live, owner, trigger],
-    codespaces_live: [main, first, dispatch, live, owner, trigger, eligible, approved],
-    codespaces_stop: [repo, main, dispatch, stop, owner, trigger, first],
+    eas_preview: [...identity, dispatch, main, owner, trigger, first, eas],
+    codespaces_eligibility: [...identity, main, first, dispatch, live, owner, trigger],
+    codespaces_live: [...identity, main, first, dispatch, live, owner, trigger, eligible, approved],
+    codespaces_stop: [...identity, main, dispatch, stop, owner, trigger, first],
   };
   assert.deepEqual(Object.keys(caller.jobs).sort(), Object.keys(expected).sort());
   // Pin the complete conjunction, including operators. A presence-only regex
@@ -317,12 +320,12 @@ test('manual preview gates require complete conjunctions and reject unauthorized
   for (const [id, terms] of Object.entries(expected)) {
     assert.deepEqual(clauses(caller.jobs[id].if), terms, id);
   }
-  assert.deepEqual(clauses(worker.jobs.select.if), [repo, main, owner, trigger, first]);
+  assert.deepEqual(clauses(worker.jobs.select.if), [...identity, main, owner, trigger, first]);
   // Interpret only the pinned predicates against synthetic contexts; this is
   // a contract fixture, not an implementation of GitHub's expression engine.
   const fixture = { actor: 'im-tnyx', triggeringActor: 'im-tnyx',
     ref: 'refs/heads/main', attempt: '1', event: 'workflow_dispatch',
-    repository: 'im-tnyx/TK-Money', operation: 'publish_update',
+    repository: 'im-tnyx/TK-Money', repositoryId: '1475367706', ownerId: '271889561', operation: 'publish_update',
     eligibility: 'success', approved: 'true' };
   const predicates = new Map([
     [owner, c => c.actor === 'im-tnyx'],
@@ -330,7 +333,10 @@ test('manual preview gates require complete conjunctions and reject unauthorized
     [main, c => c.ref === 'refs/heads/main'],
     [first, c => c.attempt === '1'],
     [dispatch, c => c.event === 'workflow_dispatch'],
-    [repo, c => c.repository === 'im-tnyx/TK-Money'],
+    // Actions compares names case-insensitively. The trusted JS step still requires exact spelling.
+    [repo, c => typeof c.repository === 'string' && ['im-tnyx/tk-money', 'im-tnyx/tnik'].includes(c.repository.toLowerCase())],
+    [repositoryId, c => c.repositoryId === '1475367706'],
+    [ownerId, c => c.ownerId === '271889561'],
     [live, c => c.operation === 'codespaces_live'],
     [stop, c => c.operation === 'codespaces_stop'],
     [eligible, c => c.eligibility === 'success'],
@@ -342,6 +348,7 @@ test('manual preview gates require complete conjunctions and reject unauthorized
     return predicates.get(term)(context);
   });
   const denyContexts = [
+    { repositoryId: '9' }, { ownerId: undefined }, { repository: 'foreign/fixture' },
     { actor: 'unauthorized-fixture' }, { triggeringActor: 'unauthorized-fixture' },
     { ref: 'refs/heads/feature' }, { attempt: '2' },
   ];
@@ -355,6 +362,8 @@ test('manual preview gates require complete conjunctions and reject unauthorized
       const context = { ...fixture, operation };
       const expression = caller.jobs[id].if;
       assert.equal(allows(expression, context), true, id);
+      assert.equal(allows(expression, { ...context, repository: 'im-tnyx/tnik' }), true, id);
+      assert.equal(allows(expression, { ...context, repository: 'im-tnyx/TNIK' }), true, id);
       for (const override of [...denyContexts, { event: 'pull_request' }, { operation: 'invalid' }]) {
         assert.equal(allows(expression, { ...context, ...override }), false, id);
       }

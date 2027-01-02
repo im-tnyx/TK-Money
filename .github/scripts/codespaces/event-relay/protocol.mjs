@@ -23,7 +23,11 @@ const destinationBase = s => typeof s === 'string' && s !== 'main' && s !== '@' 
   !s.endsWith('.') && !s.includes('..') && !s.includes('//') && !s.includes('@{') &&
   !/[\x00-\x20\x7f~^:?*\[\\]/u.test(s) &&
   s.split('/').every(p => p && !p.startsWith('.') && !p.endsWith('.lock'));
-const repo = r => r?.id === REPO_ID && r.full_name === REPO;
+// The standalone relay has no repository access. Only a verified webhook can
+// supply this identity. A hint still cannot authorize a source or a refresh.
+const repo = (r, name) => (name === REPO || name === 'im-tnyx/tnik') &&
+  r?.id === REPO_ID && r.full_name === name && r.owner?.id === 271889561 &&
+  (r.owner.login === undefined || r.owner.login === 'im-tnyx');
 const timestamp = s => typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(s)
   ? Date.parse(s) : NaN;
 
@@ -134,7 +138,8 @@ export async function verifyWebhook(raw, header, secret) {
 export function parseHint(raw) {
   try {
     const body = JSON.parse(decoder.decode(raw)), p = body.pull_request;
-    if (!repo(body.repository) || !int(body.number) || p?.number !== body.number) return null;
+    const name = body.repository?.full_name;
+    if (!repo(body.repository, name) || !int(body.number) || p?.number !== body.number) return null;
     if (body.action === 'closed' && p.state === 'closed') {
       const at = timestamp(p.closed_at);
       if (!Number.isFinite(at)) return null;
@@ -146,7 +151,7 @@ export function parseHint(raw) {
     // agree that the selected PR moved away from main. A later edit back to
     // main cannot reactivate a consumed admission.
     if (body.action === 'edited' && p.state === 'open' && p.merged === false &&
-        p.user?.login === 'im-tnyx' && repo(p.base?.repo) && repo(p.head?.repo) &&
+        p.user?.login === 'im-tnyx' && p.user.id === 271889561 && repo(p.base?.repo, name) && repo(p.head?.repo, name) &&
         destinationBase(p.base.ref) && branch(p.head?.ref) &&
         sha(p.head?.sha) && body.changes?.base?.ref?.from === 'main') {
       const at = timestamp(p.updated_at);
@@ -154,8 +159,8 @@ export function parseHint(raw) {
       return { kind: 'base-retarget', pr: body.number, at };
     }
     if (body.action !== 'synchronize' || p.state !== 'open' || p.merged !== false ||
-        p.user?.login !== 'im-tnyx' || p.base?.ref !== 'main' || !repo(p.base?.repo) ||
-        !repo(p.head?.repo) || !branch(p.head.ref) || !sha(p.head.sha) ||
+        p.user?.login !== 'im-tnyx' || p.user.id !== 271889561 || p.base?.ref !== 'main' || !repo(p.base?.repo, name) ||
+        !repo(p.head?.repo, name) || !branch(p.head.ref) || !sha(p.head.sha) ||
         !sha(body.before) || body.after !== p.head.sha || body.before === body.after) return null;
     const at = timestamp(p.updated_at);
     if (!Number.isFinite(at)) return null;

@@ -68,8 +68,8 @@ test('candidate rejects forks, non-owner, closed PR, moved HEAD/base, changed dr
   }
 });
 test('candidate workflow uses actual shared native steps without a protected signing job',()=>{
-  const manual=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8');
-  const candidate=readFileSync(new URL('../../.github/workflows/mobile-qa-candidate.yml',import.meta.url),'utf8');
+  const manual=readFileSync(new URL('../../.github/workflows/mobile-qa-build.yml',import.meta.url),'utf8').replace(/\r\n/g,'\n');
+  const candidate=readFileSync(new URL('../../.github/workflows/mobile-qa-candidate.yml',import.meta.url),'utf8').replace(/\r\n/g,'\n');
   assert.match(candidate,/\n  pull_request:\n    types: \[opened, synchronize, reopened\]/);
   assert.match(candidate,/startsWith\(github.head_ref, 'qa\/android-'\)/);
   assert.match(candidate,/github.event.pull_request.head.repo.id == 1475367706/);
@@ -138,4 +138,19 @@ test('candidate checkpoint is fast by default and full only for an exact commit 
   }
   assert.notEqual(run('fix: wrong head',{EXPECTED_HEAD:'a'.repeat(40)}).status,0);
   assert.notEqual(run('fix: rerun',{GITHUB_RUN_ATTEMPT:'2'}).status,0);
+});
+
+test('candidate source must match the admitted renamed workflow and both immutable PR endpoints', () => {
+  const name = 'im-tnyx/tnik';
+  const env = context({ GITHUB_REPOSITORY: name,
+    GITHUB_WORKFLOW_REF: name + '/.github/workflows/mobile-qa-candidate.yml@refs/pull/35/merge' });
+  const renamed = p => { p.head.repo.full_name = name; p.base.repo.full_name = name; };
+  assert.equal(selectMobileQaCandidateSource(env, apiFixture({ editPr: renamed })).head, HEAD);
+  assert.throws(() => selectMobileQaCandidateSource(env, apiFixture()));
+  assert.throws(() => selectMobileQaCandidateSource({ ...env, GITHUB_WORKFLOW_REF: context().GITHUB_WORKFLOW_REF },
+    apiFixture({ editPr: renamed })));
+  assert.throws(() => selectMobileQaCandidateSource(env, apiFixture({ editPr: (p, round) => {
+    renamed(p);
+    if (round === 2) p.base.repo.owner.id = 1;
+  } })));
 });

@@ -11,7 +11,7 @@ import { ACTIVE_REFRESH_PENDING_FILE } from '../../scripts/codespaces/start-code
 const head = 'a'.repeat(40), base = 'b'.repeat(40), next = 'c'.repeat(40);
 const generation = '11111111-1111-1111-1111-111111111111';
 const boot = '22222222-2222-2222-2222-222222222222:10';
-const repo = { id: 1475367706, full_name: 'im-tnyx/TK-Money' };
+const repo = { id: 1475367706, owner: { id: 271889561 }, full_name: 'im-tnyx/TK-Money' };
 const metro = { pid: 1234, startTicks: '42', bootId: boot.split(':')[0], port: 8081 };
 const session = { generation, boot, name: 'fixture-preview', id: '42', pr: 22,
   branch: 'feat/source', platform: 'all', head, base, mergeBase: base,

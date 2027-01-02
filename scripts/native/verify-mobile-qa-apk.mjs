@@ -1,3 +1,4 @@
+import { actionsRepository, isRepositoryName } from './repository-identity.mjs';
 import { verifyAcceptanceProjection, verifyQaDebugManifest, verifyStandardMergerReport, QA_DEBUG_REPORT } from './prepare-mobile-qa-native.mjs';
 import { acceptanceContext, validateAcceptance } from './qa-acceptance-scope.mjs';
 import { isDeepStrictEqual } from 'node:util';
@@ -144,7 +145,7 @@ export function verifyElfLoadAlignment(bytes,abi){
 }
 
 export function verifyRun(run){
-  if(run.repository!=='im-tnyx/TK-Money'||run.platform!=='android'||run.mode!=='build'||!SHA.test(run.sourceSha)||!SHA.test(run.baseSha)||!SHA.test(run.orchestrationSha)||
+  if(!isRepositoryName(run.repository)||run.platform!=='android'||run.mode!=='build'||!SHA.test(run.sourceSha)||!SHA.test(run.baseSha)||!SHA.test(run.orchestrationSha)||
     !/^[1-9]\d*$/.test(run.runId)||! /^[1-9]\d*$/.test(run.runNumber)||run.attempt!=='1'||
     !DIGEST.test(run.manifestDigest)||!DIGEST.test(run.lockDigest)||
     !((run.source==='main'&&run.prNumber===''&&run.sourceSha===run.baseSha&&run.orchestrationSha===run.baseSha)||
@@ -261,6 +262,8 @@ export function verifyMobileQa({workspace,runnerTemp,orchestration,context,accep
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const [workspace,runnerTemp,orchestration,repository,source,platform,mode,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest]=process.argv.slice(2);
-  try{verifyMobileQa({workspace,runnerTemp,orchestration,context:{repository,source,platform,mode,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest}});}
+  try{
+    if(actionsRepository(process.env)!==repository)throw Error('Repository changed after source admission.');
+    verifyMobileQa({workspace,runnerTemp,orchestration,context:{repository,source,platform,mode,sourceSha,baseSha,orchestrationSha,prNumber,runId,runNumber,attempt,manifestDigest,lockDigest}});}
   catch(error){console.error('Final QA verification stopped: '+error.message);process.exitCode=1;}
 }

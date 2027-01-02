@@ -21,7 +21,7 @@ test('sshd guard installs after the pinned feature; Dockerfile does not create a
   assert.doesNotMatch(dockerfile, /\/etc\/ssh\/sshd_config/);
   assert.match(dockerfile, /\/usr\/local\/share\/tk-money-preview\/ssh-pre-shell\.conf/);
   assert.match(readFileSync(join(feature, 'install.sh'), 'utf8'), /--config \/etc\/ssh\/sshd_config/);
-  assert.equal(readFileSync(policy, 'utf8').trim().split('\n').slice(-2).join('\n'),
+  assert.equal(readFileSync(policy, 'utf8').trim().split(/\r?\n/).slice(-2).join('\n'),
     'PermitUserRC no\nPermitUserEnvironment no');
 });
 

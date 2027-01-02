@@ -12,8 +12,8 @@ import { verifyOtaBundle, verifyPreviewChannels } from '../../.github/scripts/ea
 import { requireImmutablePRChangedPaths } from '../../.github/scripts/codespaces/verify-pr-preview-pr-snapshot.mjs';
 
 const head = 'a'.repeat(40), base = 'b'.repeat(40);
-const repo = { full_name: 'im-tnyx/TK-Money' };
-const fixture = () => ({ number: 12, state: 'open', draft: false, user: { login: 'im-tnyx' }, changed_files: 1,
+const repo = { full_name: 'im-tnyx/TK-Money', id: 1475367706, owner: { id: 271889561, login: 'im-tnyx' } };
+const fixture = () => ({ number: 12, state: 'open', draft: false, user: { login: 'im-tnyx', id: 271889561 }, changed_files: 1,
   labels: [], head: { sha: head, ref: 'feat/ui', repo }, base: { sha: base, ref: 'main', repo } });
 
 test('manual PR selection rejects closed, foreign, non-owner and malformed requests', () => {
@@ -69,7 +69,7 @@ test('manual pull gives metadata, network fetch and managed sync separate bounde
   assert.equal(sync.options.stdio, 'inherit', 'stream install progress without a captured-output buffer');
   assert.ok(sync.options.timeout >= INSTALL_TIMEOUT_MS + 180_000 + 60_000,
     'allow the bounded install, Metro startup and cleanup/locking budgets');
-  assert.equal(calls.find(c => c.args[0] === 'fetch').options.timeout, PULL_TIMEOUTS.fetch);
+  assert.equal(calls.find(c => c.args.join(' ').startsWith('-c http.followRedirects=false fetch ')).options.timeout, PULL_TIMEOUTS.fetch);
   assert.equal(calls.find(c => c.args.includes('--preflight')).options.timeout, PULL_TIMEOUTS.preflight);
   assert.ok(calls.filter(c => c.bin === 'gh' || c.args[0] === 'show')
     .every(c => c.options.timeout === PULL_TIMEOUTS.metadata));
@@ -134,7 +134,7 @@ test('both live and EAS immutable selection accept label-free owner snapshots', 
 });
 
 test('automated preview requires dedicated name, immutable ID, display label, repository and owner', () => {
-  const good = { name: 'dedicated-preview-abc', id: 123, display_name: 'TK Money PR Preview Only', repository: repo, owner: { login: 'im-tnyx' } };
+  const good = { name: 'dedicated-preview-abc', id: 123, display_name: 'TK Money PR Preview Only', repository: repo, owner: { login: 'im-tnyx', id: 271889561 } };
   assert.equal(requireDedicatedPreviewCodespace(good, good.name, '123'), good.name);
   for (const edit of [p => p.id++, p => p.display_name = 'Editing', p => p.owner.login = 'other', p => p.repository = { full_name: 'im-tnyx/unrelated-repo' }]) {
     const p = structuredClone(good); edit(p); assert.throws(() => requireDedicatedPreviewCodespace(p, good.name, '123'));

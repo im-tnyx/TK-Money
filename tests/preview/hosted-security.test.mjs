@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const expectedPr = process.env.GITHUB_ACTIONS === 'true' &&
-  process.env.GITHUB_REPOSITORY === 'im-tnyx/TK-Money' &&
+  ['im-tnyx/TK-Money', 'im-tnyx/tnik'].includes(process.env.GITHUB_REPOSITORY) &&
   process.env.GITHUB_EVENT_NAME === 'pull_request' &&
   process.env.GITHUB_HEAD_REF === 'fix/codespaces-ssh-login-context';
 
@@ -32,6 +32,8 @@ test('fixture rejects attestation contamination between setup and Metro phases',
 
 test('hosted production launcher, cross-UID custody and loopback SSH sentinel',
   { skip: skipReason, timeout: 420_000 }, () => {
+    assert.equal(process.env.GITHUB_REPOSITORY_ID, '1475367706');
+    assert.equal(process.env.GITHUB_REPOSITORY_OWNER_ID, '271889561');
     assert.equal(process.env.GITHUB_JOB, 'validate');
     assert.equal(process.env.GITHUB_WORKFLOW, 'Expo mobile checks');
     assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted');

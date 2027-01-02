@@ -42,7 +42,8 @@ test('first managed checkout admits only an exact bundle and starts from its ver
     assert.equal(sourceScript.includes(`readonly project_root="${expectedRoot}"`), true);
     assert.equal(checkScript.includes(`readonly root="${expectedRoot}"`), true);
     const check = checkScript.replace(`readonly root="${expectedRoot}"`, `readonly root="${managed}"`);
-    const preflight = spawnSync('bash', ['-s', '--', head], { input: check, env, encoding: 'utf8' });
+    const identity = ['im-tnyx/TK-Money', '1475367706', '271889561'];
+    const preflight = spawnSync('bash', ['-s', '--', head, ...identity], { input: check, env, encoding: 'utf8' });
     assert.equal(preflight.status, 0, preflight.stderr);
     assert.match(preflight.stdout, /REFRESH_REQUIRED/);
 
@@ -58,11 +59,11 @@ test('first managed checkout admits only an exact bundle and starts from its ver
     try {
       const deniedHash = hash[0] === '0' ? '1' + hash.slice(1) : '0' + hash.slice(1);
       const rejected = spawnSync('bash', ['-s', '--', head, '26', bundle, deniedHash,
-        '--manual', base, base], { input: script, env, encoding: 'utf8' });
+        '--manual', base, base, ...identity], { input: script, env, encoding: 'utf8' });
       assert.notEqual(rejected.status, 0);
       assert.notEqual(spawnSync('git', ['rev-parse', '--verify', 'HEAD^{commit}'],
         { cwd: managed, env }).status, 0);
-      const run = spawnSync('bash', ['-s', '--', head, '26', bundle, hash, '--manual', base, base], {
+      const run = spawnSync('bash', ['-s', '--', head, '26', bundle, hash, '--manual', base, base, ...identity], {
         input: script, env, encoding: 'utf8', maxBuffer: 1024 * 1024,
       });
       assert.equal(run.status, 0, run.stderr);

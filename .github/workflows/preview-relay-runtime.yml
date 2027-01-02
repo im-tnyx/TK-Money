@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - '.github/scripts/codespaces/event-relay/**'
+      - 'scripts/native/repository-identity.mjs'
       - 'tests/preview-relay/**'
       - '.github/workflows/preview-relay-runtime.yml'
       - '.nvmrc'
@@ -19,7 +20,7 @@ jobs:
   workerd:
     name: Cloudflare workerd integration (isolated)
     if: >-
-      ${{ github.repository == 'im-tnyx/TK-Money' &&
+      ${{ (github.repository == 'im-tnyx/TK-Money' || github.repository == 'im-tnyx/tnik') && github.repository_id == '1475367706' && github.repository_owner_id == '271889561' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login == 'im-tnyx' }}
     runs-on: ubuntu-24.04

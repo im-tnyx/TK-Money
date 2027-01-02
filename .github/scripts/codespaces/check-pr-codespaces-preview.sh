@@ -2,14 +2,22 @@
 # Trusted main-only probe. Output is a routing hint, never an authorization.
 set -euo pipefail
 readonly expected_sha="${1:-}"
-readonly expected_remote="https://github.com/im-tnyx/TK-Money"
+# Forwarded by the trusted runner after API and platform admission. This is
+# a consistency check on the stream, never standalone proof of ownership.
+readonly repository="${2:-}"
+[[ $# == 4 && ( "$repository" == im-tnyx/TK-Money || "$repository" == im-tnyx/tnik ) &&
+   "${3:-}" == 1475367706 && "${4:-}" == 271889561 ]] || exit 1
+readonly expected_remote="https://github.com/$repository"
 readonly root="/var/lib/tk-money-preview/checkout"
 [[ "$expected_sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
 cd "$root"
-origin="$(git remote get-url origin)"
+# Preserve any whitespace in the URL. Command substitution normally strips every trailing LF.
+origin="$(git remote get-url origin && printf .)"
+[[ "$origin" == *$'\n.' ]] || exit 1
+origin="${origin%$'\n.'}"
 origin="${origin%.git}"
 case "$origin" in
-  "$expected_remote"|git@github.com:im-tnyx/TK-Money|ssh://git@github.com/im-tnyx/TK-Money) ;;
+  "$expected_remote"|"git@github.com:$repository"|"ssh://git@github.com/$repository") ;;
   *) echo 'Refusing preview: unexpected repository origin.' >&2; exit 1 ;;
 esac
 if ! worktree="$(git status --porcelain=v1 --untracked-files=normal)"; then

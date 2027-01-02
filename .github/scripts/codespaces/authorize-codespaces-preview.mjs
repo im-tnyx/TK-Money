@@ -5,13 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { requireImmutablePRChangedPaths } from './verify-pr-preview-pr-snapshot.mjs';
 import { isAllowedPreviewPath } from './verify-preview-source-tree.mjs';
 
-const repository = 'im-tnyx/TK-Money';
-const repositoryId = 1475367706;
-const owner = 'im-tnyx';
-const ownerId = 271889561;
+import { actionsRepository, matchesRepository, OWNER as owner, OWNER_ID as ownerId } from '../../../scripts/native/repository-identity.mjs';
 const sha = /^[0-9a-f]{40}$/;
 const positive = /^[1-9][0-9]*$/;
-const sameRepo = (repo) => repo?.id === repositoryId && repo.full_name === repository;
 const isOwner = (user) => user?.id === ownerId && user.login === owner;
 const isSha = (value) => typeof value === 'string' && sha.test(value);
 
@@ -21,11 +17,11 @@ function requireCondition(condition, reason) {
   if (!condition) throw new PreviewAuthorizationError(reason);
 }
 
-function requirePR(pr, number) {
+function requirePR(pr, number, repository) {
   requireCondition(pr?.number === number && pr.state === 'open' &&
     Number.isSafeInteger(pr.user?.id) && pr.user.id > 0 &&
     typeof pr.user.login === 'string' && pr.user.login &&
-    sameRepo(pr.head?.repo) && sameRepo(pr.base?.repo) && pr.base.ref === 'main' &&
+    matchesRepository(pr.head?.repo, repository) && matchesRepository(pr.base?.repo, repository) && pr.base.ref === 'main' &&
     typeof pr.head.ref === 'string' && pr.head.ref && pr.head.ref !== 'main' &&
     isSha(pr.head.sha) && isSha(pr.base.sha) &&
     Number.isSafeInteger(pr.changed_files) && pr.changed_files >= 0,
@@ -33,7 +29,8 @@ function requirePR(pr, number) {
 }
 
 export function authorizePreview(event, context, api, expected) {
-  requireCondition(sameRepo(event?.repository) && isOwner(event.repository.owner) &&
+  const repository = event?.repository?.full_name;
+  requireCondition(matchesRepository(event?.repository, repository) && isOwner(event.repository.owner) &&
     context.ref === 'refs/heads/main' && context.attempt === '1',
   'Repository, trusted ref or attempt denied.');
 
@@ -45,16 +42,17 @@ export function authorizePreview(event, context, api, expected) {
     typeof event.inputs.pr_number === 'string' && positive.test(event.inputs.pr_number) &&
     ['all', 'ios', 'android'].includes(event.inputs.platform),
   'PREVIEW_DISPATCH_DENIED: Manual preview request denied.');
-  return selectOwnerPreview(Number(event.inputs.pr_number), api, expected);
+  return selectOwnerPreview(Number(event.inputs.pr_number), api, expected, repository);
 }
 
 // Shared immutable source policy. Production must first establish trusted
 // dispatch; the owner-run candidate tester separately verifies its actual
 // authenticated owner and dedicated Codespace identity.
-export function selectOwnerPreview(number, api, expected) {
+export function selectOwnerPreview(number, api, expected, repository) {
   requireCondition(Number.isSafeInteger(number) && number > 0, 'Invalid PR number.');
   const captured = api(`pulls/${number}`);
-  requirePR(captured, number);
+  const name = repository ?? captured?.base?.repo?.full_name;
+  requirePR(captured, number, name);
   const { head, base } = captured;
   requireCondition(isOwner(captured.user), 'PR identity denied.');
   requireCondition(!expected || (expected.number === number && expected.head === head.sha &&
@@ -63,7 +61,7 @@ export function selectOwnerPreview(number, api, expected) {
   requireCondition(isSha(compare?.merge_base_commit?.sha) &&
     (!expected || expected.mergeBase === compare.merge_base_commit.sha), 'Merge base mismatch.');
   const current = api(`pulls/${number}`);
-  requirePR(current, number);
+  requirePR(current, number, name);
   requireCondition(isOwner(current.user), 'PR identity changed.');
   let paths;
   try {
@@ -79,20 +77,23 @@ export function selectOwnerPreview(number, api, expected) {
 if (import.meta.url.startsWith('file:') && process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const env = process.env;
+    const repository = actionsRepository(env);
+    const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
+    requireCondition(matchesRepository(event?.repository, repository), 'Repository context mismatch.');
     const expected = process.argv[2] === '--revalidate' ? {
       number: Number(env.APPROVED_PR), head: env.APPROVED_HEAD,
       base: env.APPROVED_BASE, mergeBase: env.APPROVED_MERGE_BASE,
     } : undefined;
     const api = (path) => {
       try {
-        return JSON.parse(execFileSync('gh', ['api', `repos/${repository}/${path}`], {
+        return JSON.parse(execFileSync('gh', ['api', '--hostname', 'github.com', `repos/${repository}/${path}`], {
           encoding: 'utf8', timeout: 20_000, maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
         }));
       } catch {
         throw new PreviewAuthorizationError('PREVIEW_API_FAILED: GitHub metadata request failed.');
       }
     };
-    const result = authorizePreview(JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8')), {
+    const result = authorizePreview(event, {
       event: env.GITHUB_EVENT_NAME, ref: env.GITHUB_REF, attempt: env.GITHUB_RUN_ATTEMPT,
       actor: env.GITHUB_ACTOR, triggeringActor: env.TRIGGERING_ACTOR,
     }, api, expected);

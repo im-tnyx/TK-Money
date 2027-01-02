@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -7,7 +8,8 @@ import { requireBuildProfile, requireDedicatedCertificate, DEVELOPMENT_CERTIFICA
 const head = 'a'.repeat(40), base = 'b'.repeat(40), tree = 'c'.repeat(40);
 const env = Object.freeze({ QA_BUILD_PROFILE: 'google-backup-dev', QA_EXPECTED_SHA: head,
   GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF: 'refs/heads/main', GITHUB_ACTOR: 'im-tnyx',
-  GITHUB_TRIGGERING_ACTOR: 'im-tnyx', GITHUB_RUN_ATTEMPT: '1', GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_SHA: head });
+  GITHUB_TRIGGERING_ACTOR: 'im-tnyx', GITHUB_RUN_ATTEMPT: '1', GITHUB_REPOSITORY: 'im-tnyx/TK-Money', GITHUB_SHA: head,
+  GITHUB_REPOSITORY_ID: '1475367706', GITHUB_REPOSITORY_OWNER_ID: '271889561', GITHUB_ACTOR_ID: '271889561' });
 const selected = Object.freeze({ source: 'main', platform: 'android', mode: 'build', signing: 'ephemeral',
   prNumber: '', head, base: head });
 const api = path => path === 'git/commits/' + head ? { sha: head, tree: { sha: tree } } : null;
@@ -24,7 +26,7 @@ test('fresh main is checked immediately before protected Google signing and deli
     const index = steps.findIndex(step=>step.startsWith(action));
     assert.ok(index>0);
     const check = steps[index-1];
-    assert.ok(check.includes('git -c credential.helper= ls-remote --exit-code --refs https://github.com/im-tnyx/TK-Money.git refs/heads/main'));
+    assert.ok(check.includes('git -c credential.helper= -c http.followRedirects=false ls-remote --exit-code --refs "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main'));
     assert.ok(check.includes('test "$current" = "$GITHUB_SHA"'));
     assert.doesNotMatch(check,/secrets\.|GH_TOKEN/);
   }
@@ -124,7 +126,7 @@ test('selected PR build cannot write trusted transport or run with Actions crede
 });
 
 test('isolated launcher and builder require one matching temp root', () => {
-  const builder = new URL('../../scripts/native/build-google-dev-apk.sh', import.meta.url).pathname;
+  const builder = fileURLToPath(new URL('../../scripts/native/build-google-dev-apk.sh', import.meta.url));
   const root = '/tmp/tanik-google-isolated.fixture';
   const run = (source, output) => spawnSync('bash', [builder, '--check-paths', source, output, root],
     { encoding: 'utf8', timeout: 5000 });

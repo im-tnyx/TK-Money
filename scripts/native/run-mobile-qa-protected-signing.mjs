@@ -1,3 +1,4 @@
+import { isActionsRepository } from './repository-identity.mjs';
 import { appendFileSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +15,7 @@ const FORBIDDEN=['IOS_CERTIFICATE_BASE64','IOS_CERTIFICATE_PASSWORD','IOS_PROVIS
   'EXPO_TOKEN','TANIK_QA_KEYSTORE','TANIK_QA_KEY_PASSWORD','TANIK_TEST_STORE_PASSWORD','TANIK_TEST_KEY_PASSWORD','GITHUB_TOKEN'];
 const PHASES=['download','inspect','authorize','sign','finalize','verify-main'];
 const LIVE=['download','authorize','verify-main'];
-const WORKFLOW='im-tnyx/TK-Money/.github/workflows/mobile-qa-build.yml@refs/heads/main';
+const WORKFLOW='/.github/workflows/mobile-qa-build.yml@refs/heads/main';
 const hex=v=>typeof v==='string'&&v.length===64&&!/[^0-9a-f]/.test(v);
 const number=v=>typeof v==='string'&&v.length>0&&v[0]!=='0'&&!/[^0-9]/.test(v)&&Number.isSafeInteger(Number(v));
 
@@ -22,7 +23,7 @@ const number=v=>typeof v==='string'&&v.length>0&&v[0]!=='0'&&!/[^0-9]/.test(v)&&
 // workflow input selects a tool, key path, artifact ID or state directory.
 export function protectedSigningContext(env,phase){
   if(!PHASES.includes(phase)||env.GITHUB_ACTIONS!=='true'||env.RUNNER_ENVIRONMENT!=='github-hosted'||
-    env.RUNNER_OS!=='Linux'||env.GITHUB_WORKFLOW_REF!==WORKFLOW||env.GITHUB_WORKFLOW_SHA!==env.GITHUB_SHA||
+    env.RUNNER_OS!=='Linux'||!isActionsRepository(env)||env.GITHUB_WORKFLOW_REF!==env.GITHUB_REPOSITORY+WORKFLOW||env.GITHUB_WORKFLOW_SHA!==env.GITHUB_SHA||
     env.MOBILE_SIGNING_ENABLED!=='true'||env.QA_SIGNING!=='persistent-test'||!hex(env.ANDROID_CERT_SHA256)||
     !number(env.GITHUB_RUN_ID)||!number(env.GITHUB_RUN_NUMBER)||!number(env.INPUT_ARTIFACT_ID)||
     typeof env.INPUT_ARTIFACT_DIGEST!=='string'||
